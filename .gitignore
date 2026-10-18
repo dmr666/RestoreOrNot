@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# model weights / datasets are not distributed here
+*.pt
+*.pth
+*.onnx
+*.ckpt
+data/
+runs/
+_tmp_sets/
+weights_pretrained/
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.spl
+*.synctex.gz
+
+# archives and backups
+*.zip
+*.tar.gz
+*.bak
+*.bak_*
