@@ -27,6 +27,9 @@ import numpy as np                # noqa: E402
 import common_rd as R             # noqa: E402
 
 FAM_CN = {"defocus": "离焦", "motion": "运动", "lowlight_noise": "低照度+噪声", "haze": "雾"}
+# 图内标题必须英文(英文刊);FAM_CN 仅用于内部中文报告
+FAM_EN = {"defocus": "Defocus", "motion": "Motion",
+          "lowlight_noise": "Low-light + noise", "haze": "Haze"}
 FAM_ORDER = ["defocus", "motion", "lowlight_noise", "haze"]
 LEVEL_NAME = {1: "mild", 2: "moderate", 3: "severe"}
 ORACLE = {"oracle_deblur", "oracle_haze", "oracle_brighten"}
@@ -159,10 +162,11 @@ def main() -> None:
                 r = D.get(("gc10", fam, lv, "identity"))
                 ys.append(100 * (r[key] / base[key]) if (r and base[key] > 0.01) else np.nan)
             ax.plot([1, 2, 3], ys, marker=mk, ms=3, lw=1.0, label=lab)
-        ax.set_title(FAM_CN[fam], fontsize=8)
+        ax.set_title(FAM_EN[fam], fontsize=8)
         ax.set_xticks([1, 2, 3]); ax.set_xticklabels(["mild", "mod.", "sev."], fontsize=7)
         ax.tick_params(labelsize=7); ax.grid(alpha=0.25, lw=0.4)
-        ax.set_ylim(0, 105)
+        ax.axhline(100, ls="--", lw=0.6, color="0.45")   # 干净基线
+        ax.set_ylim(0, 155)                              # 上限留到 155:小目标 mild 档可达 145%
     axes[0].set_ylabel("AP50 retained vs clean (%)", fontsize=8)
     axes[0].legend(fontsize=6, frameon=False)
     fig.tight_layout()

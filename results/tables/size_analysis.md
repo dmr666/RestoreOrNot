@@ -50,23 +50,23 @@
 | 数据集 | 格 | 臂 | 类型 | Δ评分(图像级) | ΔAP50_s | ΔAP50_m | ΔAP50_l |
 |---|---|---|---|---|---|---|---|
 | gc10 | 离焦 mild | unsharp | classic | +0.0113 | +0.006 | -0.007 | +0.014 |
-| gc10 | 离焦 mild | bilateral | classic | -0.0092 | -0.004 | -0.006 | -0.002 |
+| gc10 | 离焦 mild | dncnn | learned | +0.0002 | +0.000 | -0.000 | +0.000 |
 | gc10 | 离焦 moderate | unsharp | classic | +0.0028 | +0.000 | +0.003 | +0.003 |
-| gc10 | 离焦 moderate | bilateral | classic | -0.0035 | +0.000 | -0.005 | -0.008 |
+| gc10 | 离焦 moderate | dncnn | learned | -0.0001 | +0.000 | -0.000 | -0.000 |
 | gc10 | 离焦 severe | clahe | classic | +0.0351 | +0.128 | -0.017 | +0.066 |
 | gc10 | 离焦 severe | unsharp | classic | +0.0009 | +0.000 | +0.001 | +0.004 |
 | gc10 | 运动 mild | unsharp | classic | +0.0048 | -0.118 | +0.016 | -0.008 |
 | gc10 | 运动 mild | bilateral | classic | +0.0007 | -0.000 | -0.004 | -0.013 |
 | gc10 | 运动 moderate | unsharp | classic | +0.0030 | +0.006 | +0.006 | +0.001 |
-| gc10 | 运动 moderate | bilateral | classic | -0.0010 | +0.002 | -0.000 | -0.001 |
+| gc10 | 运动 moderate | dncnn | learned | -0.0001 | +0.000 | +0.000 | -0.000 |
 | gc10 | 运动 severe | clahe | classic | +0.0474 | +0.236 | +0.016 | +0.100 |
-| gc10 | 运动 severe | unsharp | classic | +0.0000 | +0.000 | -0.000 | +0.001 |
+| gc10 | 运动 severe | edsr | learned | +0.0066 | +0.006 | +0.056 | +0.002 |
+| gc10 | 低照度+噪声 mild | dncnn | learned | +0.0751 | -0.089 | +0.053 | +0.126 |
 | gc10 | 低照度+噪声 mild | bilateral | classic | +0.0696 | +0.036 | +0.052 | +0.120 |
-| gc10 | 低照度+噪声 mild | oracle_brighten | oracle | -0.0156 | -0.006 | -0.073 | +0.008 |
 | gc10 | 低照度+噪声 moderate | bilateral | classic | +0.2059 | +0.230 | +0.223 | +0.219 |
-| gc10 | 低照度+噪声 moderate | oracle_brighten | oracle | -0.0061 | +0.005 | -0.006 | -0.022 |
-| gc10 | 低照度+噪声 severe | bilateral | classic | +0.2237 | +0.142 | +0.240 | +0.224 |
-| gc10 | 低照度+噪声 severe | dehaze_dcp | classic | -0.0307 | -0.007 | -0.046 | -0.045 |
+| gc10 | 低照度+噪声 moderate | edsr | learned | +0.2049 | +0.288 | +0.159 | +0.266 |
+| gc10 | 低照度+噪声 severe | dncnn | learned | +0.2575 | +0.288 | +0.289 | +0.283 |
+| gc10 | 低照度+噪声 severe | edsr | learned | +0.2447 | +0.211 | +0.264 | +0.254 |
 | gc10 | 雾 mild | oracle_haze | oracle | +0.1547 | -0.150 | +0.164 | +0.165 |
 | gc10 | 雾 mild | brighten | classic | +0.1444 | -0.155 | +0.161 | +0.132 |
 | gc10 | 雾 moderate | oracle_haze | oracle | +0.2677 | -0.044 | +0.263 | +0.257 |
@@ -85,12 +85,12 @@
 | neu | 运动 moderate | oracle_deblur | oracle | +0.0595 | -- | +0.015 | +0.195 |
 | neu | 运动 severe | unsharp | classic | +0.1977 | -- | +0.029 | +0.207 |
 | neu | 运动 severe | oracle_deblur | oracle | +0.1531 | -- | +0.300 | +0.264 |
+| neu | 低照度+噪声 mild | dncnn | learned | +0.0861 | -- | -0.202 | +0.048 |
 | neu | 低照度+噪声 mild | oracle_brighten | oracle | +0.0305 | -- | -0.033 | +0.045 |
-| neu | 低照度+噪声 mild | unsharp | classic | -0.1322 | -- | -0.067 | -0.085 |
+| neu | 低照度+噪声 moderate | dncnn | learned | +0.1488 | -- | -0.069 | +0.062 |
 | neu | 低照度+噪声 moderate | oracle_brighten | oracle | +0.0175 | -- | -0.098 | +0.012 |
-| neu | 低照度+噪声 moderate | bilateral | classic | -0.0290 | -- | -0.244 | -0.139 |
+| neu | 低照度+噪声 severe | dncnn | learned | +0.1594 | -- | +0.215 | +0.117 |
 | neu | 低照度+噪声 severe | bilateral | classic | +0.1590 | -- | +0.056 | +0.123 |
-| neu | 低照度+噪声 severe | oracle_brighten | oracle | -0.0190 | -- | -0.041 | +0.018 |
 | neu | 雾 mild | oracle_haze | oracle | +0.1288 | -- | +0.092 | +0.072 |
 | neu | 雾 mild | brighten | classic | +0.1057 | -- | +0.090 | +0.058 |
 | neu | 雾 moderate | oracle_haze | oracle | +0.2947 | -- | +0.233 | +0.258 |
