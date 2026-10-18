@@ -18,6 +18,13 @@
 | 14 | Approximate statistical tests for comparing supervised class | Approximate Statistical Tests for Comparing Supervised Class | 1998 | Neural Computation | 10.1162/089976698300017197 | ✓ 命中 |
 | 16 | Single image haze removal using dark channel prior | Single Image Haze Removal Using Dark Channel Prior | 2010 | IEEE Transactions on Pattern Analysis an | 10.1109/tpami.2010.168 | ✓ 命中 |
 | 21 | Benchmarking robustness of 3D object detection to common cor | Benchmarking Robustness of 3D Object Detection to Common Cor | 2023 | IEEE Computer Society Conference on Comp | 10.1109/cvpr52729.2023.00105 | ⚠ 命中但年份/来源不符 |
-| 22 | MultiCorrupt a benchmark for robust multi-modal 3D object de | MultiCorrupt: A Multi-Modal Robustness Dataset and Benchmark | 2024 | IEEE Intelligent Vehicles Symposium | 10.1109/iv55156.2024.10588664 | 未命中 |
+| 22 | MultiCorrupt a multi-modal robustness dataset and benchmark  | MultiCorrupt: A Multi-Modal Robustness Dataset and Benchmark | 2024 | IEEE Intelligent Vehicles Symposium | 10.1109/iv55156.2024.10588664 | ✓ 命中 |
+| 23 | FFA-Net feature fusion attention network for single image de | FFA-Net: Feature Fusion Attention Network for Single Image D | 2020 | Proceedings of the AAAI Conference on Ar | 10.1609/aaai.v34i07.6865 | ✓ 命中 |
+| 24 | Vision transformers for single image dehazing | Vision Transformers for Single Image Dehazing | 2023 | IEEE Transactions on Image Processing | 10.1109/tip.2023.3256763 | ✓ 命中 |
+| 25 | Zero-reference deep curve estimation for low-light image enh | Zero-Reference Deep Curve Estimation for Low-Light Image Enh | 2020 | IEEE Computer Society Conference on Comp | 10.1109/cvpr42600.2020.00185 | ⚠ 命中但年份/来源不符 |
+| 26 | Deep Retinex decomposition for low-light enhancement | Deep Retinex Decomposition for Low-Light Enhancement | 2018 | arXiv (Cornell University) | 10.48550/arxiv.1808.04560 | ⚠ 命中但年份/来源不符 |
+| 27 | YOLO-HCS a YOLO-based framework for small defect detection i | YOLO-HCS: a YOLO-based framework for small defect detection  | 2026 | Machine Vision and Applications | 10.1007/s00138-026-01906-w | ✓ 命中 |
+| 28 | Yolov7-pcbam enhancing steel surface defect detection via pa | Yolov7-pcbam: enhancing steel surface defect detection via p | 2026 | Machine Vision and Applications | 10.1007/s00138-025-01784-8 | ✓ 命中 |
+| 29 | Rail surface defect detection based on image enhancement and | Rail Surface Defect Detection Based on Image Enhancement and | 2023 | Electronics | 10.3390/electronics12122672 | ✓ 命中 |
 
-合计 17 条,需处理 6 条。
+合计 24 条,需处理 7 条。

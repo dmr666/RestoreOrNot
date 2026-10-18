@@ -33,7 +33,14 @@ REFS = [
     ("14", "Approximate statistical tests for comparing supervised classification learning algorithms", 1998, "neural computation"),
     ("16", "Single image haze removal using dark channel prior", 2011, "pattern analysis"),
     ("21", "Benchmarking robustness of 3D object detection to common corruptions", 2023, "cvpr"),
-    ("22", "MultiCorrupt a benchmark for robust multi-modal 3D object detection", 2024, ""),
+    ("22", "MultiCorrupt a multi-modal robustness dataset and benchmark of LiDAR-camera fusion for 3D object detection", 2024, "intelligent vehicles"),
+    ("23", "FFA-Net feature fusion attention network for single image dehazing", 2020, "aaai"),
+    ("24", "Vision transformers for single image dehazing", 2023, "image processing"),
+    ("25", "Zero-reference deep curve estimation for low-light image enhancement", 2020, "cvpr"),
+    ("26", "Deep Retinex decomposition for low-light enhancement", 2018, "bmvc"),
+    ("27", "YOLO-HCS a YOLO-based framework for small defect detection in industrial automated optical inspection", 2026, "machine vision"),
+    ("28", "Yolov7-pcbam enhancing steel surface defect detection via partial convolution and attention mechanism", 2026, "machine vision"),
+    ("29", "Rail surface defect detection based on image enhancement and improved YOLOX", 2023, "electronics"),
 ]
 
 
