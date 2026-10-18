@@ -1,25 +1,26 @@
-\documentclass[11pt]{article}
-\usepackage[a4paper,margin=2.3cm]{geometry}
-\usepackage[T1]{fontenc}
-\usepackage{lmodern}
-\usepackage{booktabs}
+\documentclass[sn-mathphys,Numbered,iicol,twocolumn]{sn-jnl}
 \usepackage{graphicx}
+\usepackage{booktabs}
 \usepackage{amsmath,amssymb}
+\usepackage{textcomp}
+\usepackage{manyfoot}
+\usepackage{xcolor}
 \usepackage{microtype}
 \usepackage[font=small,labelfont=bf]{caption}
-\usepackage[hidelinks]{hyperref}
-\setlength{\parskip}{0.35em}
+\usepackage{hyperref}
+\urlstyle{same}
+\graphicspath{{figs/}}
 \setlength{\emergencystretch}{3em}
-\setlength{\parindent}{0pt}
-\newcommand{\umean}{\ensuremath{\mu}}
+\providecommand{\doiurl}[1]{\url{https://doi.org/#1}}
 \begin{document}
-\begin{center}{\Large\bfseries What Does Image Restoration Actually Buy a Line-Side Defect Detector? A Degradation-Parameterized Cost--Benefit Study with an Oracle Upper Bound}\end{center}
+\title[Restoration Before Detection: A Cost--Benefit Study]{What Does Image Restoration Actually Buy a Line-Side Defect Detector? A Degradation-Parameterized Cost--Benefit Study with an Oracle Upper Bound}
+\author*[1]{\fnm{Lihua} \sur{Dai}}\email{694169145@qq.com}
+\affil*[1]{\orgdiv{} \orgname{Zhongke Shurong Technology (Zhengzhou) Co., Ltd.}, \orgaddress{\city{Zhengzhou}, \country{China}}}
+\abstract{Industrial vision pipelines commonly apply restoration before the detector, assuming that cleaner pixels must yield better boxes. This study quantifies, for each degradation type, how much accuracy restoration can return and at what latency. We build a controlled testbed on two public steel-surface benchmarks (GC10-DET, 345 validation images at 2048$\times$1000; NEU-DET, 162 at 200$\times$200) with a fixed YOLOv8n detector, four degradation families, three severity levels calibrated by their measured accuracy drop rather than by pixel parameters, eight restoration arms (five classical, three learned) plus an identity reference, and oracle arms that receive the true degradation parameters --- 232 restored cells, measured for accuracy, size-resolved AP and latency. Three results organise the findings. (i) Reversibility depends on the degradation type: with the true parameters, uniform haze returns to the clean baseline within $\pm$0.005 mAP50, whereas blur and sensor noise are not recoverable --- on GC10 the oracle deconvolution falls below doing nothing ($-$0.130 at moderate defocus). (ii) Blind restoration is a lottery: 88 of 130 classical cells are harmful, and the textbook-matched arm is often the worst --- dark-channel dehazing loses 0.241 mAP50 at mild haze where a 7 ms CLAHE gains 0.046. (iii) Cost dominates: every useful classical effect lies below 50 ms per image, whereas learned restorers cost 32--75 s on CPU (112--527 ms even on a GPU) with no detectable advantage over a 3.8 ms bilateral filter on the noise family. Restoration should therefore be a degradation-conditional intervention with a latency budget, not a default stage.}
+\keywords{industrial surface inspection; image restoration; degradation robustness; cost--benefit analysis; small-object detection; deployment latency}
+\maketitle
+\twocolumn
 
-\begin{center}Lihua Dai (corresponding), Zhongke Shurong Technology (Zhengzhou) Co., Ltd.,\\[2pt]{\small Zhengzhou, China. ORCID 0009-0000-9133-7116. 694169145@qq.com}\end{center}
-
-\begin{quote}\noindent\textbf{Abstract.} Industrial vision pipelines commonly apply restoration before the detector, assuming that cleaner pixels must yield better boxes. This study quantifies, for each degradation type, how much accuracy restoration can return and at what latency. We build a controlled testbed on two public steel-surface benchmarks (GC10-DET, 345 validation images at 2048$\times$1000; NEU-DET, 162 at 200$\times$200) with a fixed YOLOv8n detector, four degradation families, three severity levels calibrated by their measured accuracy drop rather than by pixel parameters, eight restoration arms (five classical, three learned) plus an identity reference, and oracle arms that receive the true degradation parameters --- 232 restored cells, measured for accuracy, size-resolved AP and latency. Three results organise the findings. (i) Reversibility depends on the degradation type: with the true parameters, uniform haze returns to the clean baseline within $\pm$0.005 mAP50, whereas blur and sensor noise are not recoverable --- on GC10 the oracle deconvolution falls below doing nothing ($-$0.130 at moderate defocus). (ii) Blind restoration is a lottery: 88 of 130 classical cells are harmful, and the textbook-matched arm is often the worst --- dark-channel dehazing loses 0.241 mAP50 at mild haze where a 7 ms CLAHE gains 0.046. (iii) Cost dominates: every useful classical effect lies below 50 ms per image, whereas learned restorers cost 32--75 s on CPU (112--527 ms even on a GPU) with no detectable advantage over a 3.8 ms bilateral filter on the noise family. Restoration should therefore be a degradation-conditional intervention with a latency budget, not a default stage.\end{quote}
-\noindent\textbf{Keywords:} industrial surface inspection; image restoration; degradation robustness; cost--benefit analysis; small-object detection; deployment latency
-\bigskip
 \section{Introduction}
 Line-side inspection systems are increasingly built as \textit{detector + preprocessing} stacks. When image quality drops --- a dirty window, a blurring conveyor motion, low ambient light, oil mist --- the first engineering reflex is to insert a restoration or enhancement block before the detector: dehaze, sharpen, denoise, or run a super-resolution model. The assumption is monotone: better-looking input, better boxes.
 
@@ -77,7 +78,7 @@ The remainder is organised as follows. Section~2 reviews related work. Section~3
 \subsection{Datasets and detector}
 \textit{(Table 1.)}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \small
 \caption{Datasets and protocol (counts from the val split; size bins follow the COCO area thresholds).}
@@ -90,7 +91,7 @@ GC10-DET & 2048$\times$1000 & 345 & 569 & 128 / 190 / 251 \\
 NEU-DET & 200$\times$200 & 162 & 376 & 0 / 32 / 344 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 
 Object-size bins follow the COCO convention \cite{r11} but are computed in an \textit{equivalent-640} area space: each box area is scaled by (640/max(W,H))$^{2}$, so that the 32$^{2}$/96$^{2}$ thresholds correspond to defects smaller than 32 px at the detector's input. This matters: in raw pixel space almost every GC10 object would fall into the ``large'' bin, and NEU --- whose crops are 200 px wide --- has no ``small'' objects at all (we report those cells as empty rather than as zero scores).
@@ -100,13 +101,13 @@ The detector is YOLOv8n \cite{r15} trained per dataset, 640-px input, per-class 
 Detector training follows the companion protocol exactly, including the five seeds used later for the reliability study, and the ONNX export and evaluation harness are shared with it. In brief, training ran for 200 epochs at batch 16 with SGD ($lr_0$ = 0.01) and standard geometric and photometric augmentation (mosaic, RandAugment, random erasing 0.4, HSV jitter, $\pm$10$^\circ$ rotation, scale 0.5); \textbf{no synthetic degradation was added to the training set}, so every degradation in this study is one the detector has never seen. The continuity is deliberate: a restoration study is interpretable only if its no-restoration reference is the same reference the reader already trusts, because protocol drifts (a different NMS setting, a different resize interpolation) are of the same order as several of the effects reported here.
 
 \subsection{Degradation families and accuracy-anchored calibration}
-Four families are applied as \textbf{same-size} transformations, so that labels remain valid and the only thing that changes is image quality: defocus blur (Gaussian), motion blur (linear kernel along the rolling direction, anti-aliased), low-light plus sensor noise (multiplicative gain and additive Gaussian noise), and haze (uniform atmospheric scattering, I = J$\cdot$t + A(1$-$t); a flat strip surface justifies a spatially constant transmission). Figure 1 shows all four families, plus the blind DCP output and the oracle inverse, on one image from each dataset. Noise realisations are seeded from (file name, family, level), so the whole study is bit-reproducible.
+Four families are applied as \textbf{same-size} transformations, so that labels remain valid and the only thing that changes is image quality: defocus blur (Gaussian), motion blur (linear kernel along the rolling direction, anti-aliased), low-light plus sensor noise (multiplicative gain and additive Gaussian noise), and haze (uniform atmospheric scattering, I = J$\cdot$t + A(1$-$t); a flat strip surface justifies a spatially constant transmission). Fig. 1 shows all four families, plus the blind DCP output and the oracle inverse, on one image from each dataset. Noise realisations are seeded from (file name, family, level), so the whole study is bit-reproducible.
 
-\begin{figure}[t]\centering
+\begin{figure*}[t]\centering
 \includegraphics[width=\linewidth]{figs/contact_sheet_degradations.png}
 \caption{One GC10 (top) and one NEU (bottom) image. Left to right: clean, defocus, motion, low-light + noise, haze, blind DCP output, and the oracle inverse.}
 \label{fig:1}
-\end{figure}
+\end{figure*}
 
 
 Severity is defined by \textit{effect}, not by pixels. We first sweep candidate parameters and measure the resulting mAP50 drop, then select three levels per family that approximate
@@ -115,7 +116,7 @@ $-$15\% / $-$35\% / $-$60\% relative to the clean baseline, subject to monotonic
 
 \textit{(Table 2 lists the resulting levels and their measured drops.)}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \small
 \caption{Calibrated degradation levels and their measured effect on mAP50.}
@@ -150,7 +151,7 @@ neu & haze & L2 & A=0.9,t=0.55 & 0.4716 & -38.3\% \\
 neu & haze & L3 & A=0.9,t=0.4 & 0.3124 & -59.1\% \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 
 Note how far apart the pixel parameters are for the \textit{same} effect ($-$14\% requires $\sigma$=4 at 2048 px but $\sigma$=0.6 at 200 px; $-$60\% requires $\sigma$=10 vs $\sigma$=1.0). We also tested the stronger hypothesis that effect is governed by blur radius normalised by image width: it holds at 0.4--0.5\% of width (GC10 $\sigma$=8, $-$46.5\% vs NEU $\sigma$=0.8, $-$46.9\%) but fails at mild levels (NEU $\sigma$=0.4, $-$1.4\% vs GC10 $\sigma$=4, $-$14.1\%), and normalising by median object size fits worse still (the same-effect pairs sit 1.7--2.6$\times$ apart on that axis). We therefore treat per-dataset, accuracy-anchored calibration as the only transferable definition.
@@ -158,7 +159,7 @@ Note how far apart the pixel parameters are for the \textit{same} effect ($-$14\
 \subsection{Restoration arms}
 \textit{(Table 3 lists every arm with its parameters and measured latency.)}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \footnotesize
 \caption{Restoration arms and per-image latency on a single 2048$\times$1000 image (same machine; classical arms on the server CPU, median of three measurement sessions; learned arms also on an RTX 4090).}
@@ -178,7 +179,7 @@ edsr & learned & EDSR-DCSA $\times$2, DIV2K, then resample back & 75386.8 & 527.
 realesrgan & learned & realesr-general-x4v3, $\times$4 then resample back & 57032.7 & 1197.4 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 
 Latency is measured on one server CPU, single session, after a warm-up call, as the median over 20 images per classical arm and 3 images per learned arm on CPU --- the learned arms are three to four orders of magnitude slower, so more repetitions buy nothing. The learned arms are additionally timed on an RTX 4090 (20 images), because their viability depends on whether a GPU is available at the station. Super-resolution arms are applied at tile level (384 px tiles, 48 px overlap) and resampled back with area interpolation; this keeps the detector input at the original resolution and is the way such models are actually deployed at line side.
@@ -188,17 +189,17 @@ For each (dataset, degradation cell, arm) we build the degraded-and-restored val
 
 Two integrity checks guard the matrix. First, every restored set is validated against its ground truth before evaluation: a prediction whose image id is absent from the GT file is a hard error rather than a silent drop, because COCOeval discards such predictions without warning and the resulting score is inflated. Second, we record images on which the detector returns \textit{nothing}. That count is not a curiosity: 62 of the 180 cells and 33 of the 82 learned cells contain at least one silent image, and the worst cells are silent on 299 (GC10, brightening at severe low light) and 91 (GC10, EDSR-DCSA at severe motion) of the 345 val images. An arm that empties the output does not merely lose accuracy; it removes the operator's ability to notice that something is wrong, which is why we keep the column rather than filter these cells out.
 
-Statistical reliability is established over five training seeds (42, 7, 13, 99, 2024) for three representative cells per dataset (clean, haze L2, low-light+noise L2) and four arms (identity, CLAHE, bilateral, EDSR-DCSA). We use paired t-tests (df = 4; Wilcoxon cannot reach p < 0.05 at n = 5) with Holm correction \cite{r13} across the 18 tests, and report 95\% confidence intervals following the paired-comparison protocol of \cite{r14}. The paired design is essential: the cross-seed spread of the identity arm is 0.029--0.086 mAP50, whereas the 95\% CI of a paired difference is $\pm$0.010--0.065.
+Statistical reliability is established over five training seeds (42, 7, 13, 99, 2024) for three representative cells per dataset (clean, haze L2, low-light+noise L2) and four arms (identity, CLAHE, bilateral, EDSR-DCSA). We use paired t-tests (df = 4; Wilcoxon cannot reach $p<0.05$ at n = 5) with Holm correction \cite{r13} across the 18 tests, and report 95\% confidence intervals following the paired-comparison protocol of \cite{r14}. The paired design is essential: the cross-seed spread of the identity arm is 0.029--0.086 mAP50, whereas the 95\% CI of a paired difference is $\pm$0.010--0.065.
 
 \section{Results}
 \subsection{The calibrated severity ladder}
-\textit{(Table 2 above; Figure 2 plots identity mAP50 against level.)} The ladder behaves as intended: every family spans a monotone range from a mild to a severe drop, and the two datasets reach comparable effect sizes with very different pixel parameters. Two observations are worth recording. First, mild degradation is not merely harmless: it can even \textit{raise} small-object accuracy (Section~4.4), which means a restoration that sharpens a mildly-blurred image has nothing to recover and measurable harm to do. Second, the mapping from pixels to accuracy is not smooth: NEU's defocus effect is $-$1.4\% at $\sigma$=0.4 and $-$17.1\% at $\sigma$=0.6, i.e. a threshold behaviour that reflects the texture scale the detector uses rather than the blur radius itself.
+\textit{(Table 2 above; Fig. 2 plots identity mAP50 against level.)} The ladder behaves as intended: every family spans a monotone range from a mild to a severe drop, and the two datasets reach comparable effect sizes with very different pixel parameters. Two observations are worth recording. First, mild degradation is not merely harmless: it can even \textit{raise} small-object accuracy (Section~4.4), which means a restoration that sharpens a mildly-blurred image has nothing to recover and measurable harm to do. Second, the mapping from pixels to accuracy is not smooth: NEU's defocus effect is $-$1.4\% at $\sigma$=0.4 and $-$17.1\% at $\sigma$=0.6, i.e. a threshold behaviour that reflects the texture scale the detector uses rather than the blur radius itself.
 
-\begin{figure}[t]\centering
+\begin{figure*}[t]\centering
 \includegraphics[width=\linewidth]{figs/fig_ladder.png}
 \caption{Severity ladder: mAP50 retention against the calibrated level for the four families, both datasets}
 \label{fig:2}
-\end{figure}
+\end{figure*}
 
 
 The practical consequence is that a severity table cannot be reused across crop sizes or sensor resolutions. Published ladders are usually defined once and cited thereafter; ours had to be re-derived per dataset, and the two derivations disagree by a factor of ten in the pixel parameter at the same effect size. A reader who imports either ladder wholesale into another inspection setting will therefore test a different problem than the one reported --- too mild to matter, or already past the point where accuracy is gone.
@@ -206,7 +207,7 @@ The practical consequence is that a severity table cannot be reused across crop 
 \subsection{What restoration buys, and what it destroys}
 Tables 4 and 5 give the full $\Delta$mAP50 matrix. Table 6 aggregates the verdict counts over all 232 restored cells (130 classical, 78 learned, 24 oracle).
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \small
 \caption{$\Delta$mAP50 matrix on GC10-DET: each arm relative to no restoration in the same degradation cell (seed 42). The identity column reports absolute mAP50; every other column is $\Delta$ against it.}
@@ -232,10 +233,10 @@ haze L3 & 0.2482 & +0.0425 & +0.3277 & -0.0118 & +0.0625 & +0.3039 & -0.0127 & -
 \bottomrule
 \end{tabular}
 }
-\end{table}
+\end{table*}
 
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \small
 \caption{$\Delta$mAP50 matrix on NEU-DET (same conventions as Table 4).}
@@ -261,24 +262,24 @@ haze L3 & 0.3124 & +0.0423 & +0.3201 & -0.1774 & +0.0569 & +0.3280 & -0.2459 & -
 \bottomrule
 \end{tabular}
 }
-\end{table}
+\end{table*}
 
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \small
-\caption{Verdict counts over all restored cells (|$\Delta$| > 0.005 mAP50). Counts are descriptive and come from the single-seed matrix; the cross-seed noise floor of Section~4.6 (0.029--0.086 mAP50) exceeds the 0.005 threshold, so a single verdict is a description, not a significance claim.}
+\caption{Verdict counts over all restored cells ($|\Delta| > 0.005$ mAP50). Counts are descriptive and come from the single-seed matrix; the cross-seed noise floor of Section~4.6 (0.029--0.086 mAP50) exceeds the 0.005 threshold, so a single verdict is a description, not a significance claim.}
 \label{tab:6}
 \begin{tabular}{lllll}
 \toprule
-arm class & cells & harmful (< -0.005) & helpful (> +0.005) & neutral \\
+arm class & cells & harmful ($<-0.005$) & helpful ($>+0.005$) & neutral \\
 \midrule
 classical & 130 & \textbf{88 (68\%)} & 32 (25\%) & 10 \\
 learned & 78 & \textbf{42 (54\%)} & 19 (24\%) & 17 \\
 oracle & 24 & \textbf{10 (42\%)} & 14 (58\%) & 0 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 
 Three patterns dominate.
@@ -294,7 +295,7 @@ Three patterns dominate.
 \subsection{Reversibility taxonomy: what the oracle says}
 Giving the restorer the true degradation parameters separates two kinds of loss (Table 7).
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \small
 \caption{Oracle restoration: absolute mAP50 with the true degradation parameters, against no restoration and the clean baseline.}
@@ -331,7 +332,7 @@ neu & haze & L3 & 0.3124 & 0.7686 & 0.7647 & +0.0039 \\
 \bottomrule
 \end{tabular}
 }
-\end{table}
+\end{table*}
 
 
 \textbf{Uniform haze is an invertible transformation.} Exact inversion with the true t and A returns mAP50 to 0.6220/0.6239/0.6244 on GC10 (clean 0.6233) and 0.7692/0.7663/0.7686 on NEU (clean 0.7647) --- within $\pm$0.005 of the clean baseline at every severity. The information is all there; the loss is an estimation problem, not an information problem. This is why a blunt contrast operator can recover half of it, and why the exact inverse recovers all of it.
@@ -343,13 +344,13 @@ The practical reading: \textbf{if the degradation is a global linear transformat
 The NEU motion result sharpens the distinction. There the kernels are small relative to the defect texture, so deconvolution is close to invertible and the oracle gains; on GC10 the same family is applied with longer kernels relative to the texture and the oracle loses. So ``blur is irreversible'' is not a property of the word blur --- it is a statement about the ratio between the kernel and the scale at which the detector reads evidence, and that ratio is what an engineer can act on when deciding whether to fix the optics or to fix the image.
 
 \subsection{Size-resolved effects}
-Figure 3 plots the per-bin retention. GC10's small bin contains 128 of 569 instances (the other bins hold 190 and 251), so per-size AP is estimable; NEU has none, and we report those cells as empty. Against a clean small-object AP50 of 0.470, mild and moderate degradations \textit{raise} small-object AP (145\% and 130\% of clean for defocus, 112\% and 124\% for motion, 118\% for low-light; these per-size numbers rest on 128 instances and a single seed, so we treat them as exploratory), while large-object AP falls monotonically (86\%$\rightarrow$65\% and 80\%$\rightarrow$56\%). Only at the severe level does small-object accuracy collapse (83\%/27\%/22\%). Averaged over the three levels, the ratio of small-to-large retention is 1.95 (defocus), 1.69 (haze), 1.46 (motion) and 1.19 (low-light).
+Fig. 3 plots the per-bin retention. GC10's small bin contains 128 of 569 instances (the other bins hold 190 and 251), so per-size AP is estimable; NEU has none, and we report those cells as empty. Against a clean small-object AP50 of 0.470, mild and moderate degradations \textit{raise} small-object AP (145\% and 130\% of clean for defocus, 112\% and 124\% for motion, 118\% for low-light; these per-size numbers rest on 128 instances and a single seed, so we treat them as exploratory), while large-object AP falls monotonically (86\%$\rightarrow$65\% and 80\%$\rightarrow$56\%). Only at the severe level does small-object accuracy collapse (83\%/27\%/22\%). Averaged over the three levels, the ratio of small-to-large retention is 1.95 (defocus), 1.69 (haze), 1.46 (motion) and 1.19 (low-light).
 
-\begin{figure}[t]\centering
+\begin{figure*}[t]\centering
 \includegraphics[width=\linewidth]{figs/fig_size_retention.png}
 \caption{Size-resolved retention under degradation (small vs large objects, GC10)}
 \label{fig:3}
-\end{figure}
+\end{figure*}
 
 
 We read this as a false-positive suppression effect rather than a property of defects: GC10's fine rolled texture generates spurious detections, and a mild low-pass removes them,
@@ -359,13 +360,13 @@ which helps precision on small defects. Two independent observations point the s
 For inspection practice the consequence is that degradation does not simply erode accuracy uniformly: it redistributes \textit{which} defects are at risk. Mild blur can make a small-defect station look better than it is, because the false positives it removes were inflating the error, while the large defects that carry the economic risk are already degrading. A station validated at one image-quality level and deployed at another therefore needs per-size, not aggregate, acceptance criteria.
 
 \subsection{The cost--benefit frontier}
-Figure 4 plots $\Delta$mAP50 against CPU restoration latency on a log axis, for all 232 restored cells. The frontier is unambiguous: every useful classical effect lives below 50 ms per image, and the high-cost region is populated almost exclusively by arms that hurt; the only useful effect above that line is DnCNN on a 4090 (112 ms, +0.258 at severe noise). Brightening (0.6 ms) reaches +0.304 on severe haze; CLAHE (7.3 ms) reaches +0.328; bilateral (3.8 ms) reaches +0.224 on severe noise. The best learned results --- EDSR-DCSA +0.245 on severe noise, DnCNN +0.258 --- cost 75 s and 32 s respectively on CPU, and on GPU still 527 ms and 112 ms.
+Fig. 4 plots $\Delta$mAP50 against CPU restoration latency on a log axis, for all 232 restored cells. The frontier is unambiguous: every useful classical effect lives below 50 ms per image, and the high-cost region is populated almost exclusively by arms that hurt; the only useful effect above that line is DnCNN on a 4090 (112 ms, +0.258 at severe noise). Brightening (0.6 ms) reaches +0.304 on severe haze; CLAHE (7.3 ms) reaches +0.328; bilateral (3.8 ms) reaches +0.224 on severe noise. The best learned results --- EDSR-DCSA +0.245 on severe noise, DnCNN +0.258 --- cost 75 s and 32 s respectively on CPU, and on GPU still 527 ms and 112 ms.
 
-\begin{figure}[t]\centering
+\begin{figure*}[t]\centering
 \includegraphics[width=\linewidth]{figs/fig_threeway.png}
 \caption{Cost--benefit frontier: $\Delta$mAP50 against CPU restoration latency (log axis), classical / learned / oracle arms}
 \label{fig:4}
-\end{figure}
+\end{figure*}
 
 
 The exchange rate is therefore brutal: on the noise family, a 3.8 ms bilateral filter and a 75 s super-resolution model differ by at most 0.02 mAP50 on GC10 (0.224 vs 0.245), and the learned model is \textit{worse} on NEU ($-$0.033 vs +0.159 for the same-size denoiser). The detector itself takes about 100 ms per image on the same CPU (median 100.6 ms over the cells, range 58--182 ms); adding a restoration stage that costs 32--75 s makes the pipeline 300--750$\times$ slower than the detector it is supposed to help.
@@ -375,7 +376,7 @@ The frontier also has a hard edge that a log plot understates. If the station ca
 \subsection{Reliability: five seeds and the noise floor}
 The main matrix is single-seed; Section 3.4's five-seed study quantifies how much of it is signal (Table 8). Of 18 paired tests, 15 remain significant after Holm correction (p\_Holm $\le$ 0.002), and their effect sizes are large: +0.215 $\pm$ 0.037 (NEU haze, CLAHE), +0.199 $\pm$ 0.033 (GC10 haze, CLAHE), +0.190 $\pm$ 0.044 (GC10 noise, EDSR-DCSA), +0.189 $\pm$ 0.046 (GC10 noise, bilateral); on the harmful side $-$0.518 $\pm$ 0.052 (NEU clean, EDSR-DCSA), $-$0.353 $\pm$ 0.036 (GC10 clean, CLAHE), $-$0.341 $\pm$ 0.042 (GC10 noise, CLAHE).
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \small
 \caption{Five-seed paired statistics (n = 5, paired t, Holm correction over 18 tests, 95\% CI).}
@@ -406,7 +407,7 @@ gc10 & clean L0 & edsr & +0.0007 & $\pm$0.0150 & 0.9103 & 1.0000 & n.s. \\
 \bottomrule
 \end{tabular}
 }
-\end{table}
+\end{table*}
 
 
 Two non-significant results matter as much. On clean GC10, bilateral (+0.003, p\_Holm = 1.00) and EDSR-DCSA (+0.001, p\_Holm = 1.00) are \textit{neutral} rather than beneficial: our earlier single-seed observation of +0.016 for EDSR-DCSA on clean input does not survive the fifth seed, because seed 42 happens to be a low outlier for the identity arm (0.6233 against a five-seed mean of 0.6408). The cross-seed range of the identity arm --- 0.029 on clean GC10, 0.069 on haze L2, 0.086 on low-light L2 --- is the empirical floor below which single-seed differences should not be interpreted. We report it because much of the applied literature quotes effects of this size from one run.
@@ -464,7 +465,7 @@ The protocol does not rank restorers for a given application --- that requires r
 \section{Conclusion}
 We measured what image restoration actually buys a line-side defect detector, with the degradation parameters known to the experimenter and the cost known to the millisecond. The answer is type-dependent: uniform haze is exactly invertible and a 7 ms contrast operator recovers +0.20 to +0.33 mAP50, while blur and noise are information-destroying and no method --- not even one given the true parameters --- returns their accuracy. Blind restoration is mostly harmful (88 of 130 classical cells), the textbook-matched operator is frequently the worst, and every useful classical effect we found lives below 50 ms per image, whereas learned restorers cost three to four orders of magnitude more for effects that show no detectable advantage over a bilateral filter on the family where they do help. Restoration belongs in an inspection pipeline as a targeted, degradation-conditional stage with a latency budget --- not as a default.
 
-\section{Statements and Declarations}
+\bmhead{Statements and Declarations}
 \textbf{Data and code availability.} The degradation code with its calibrated levels, the per-cell result tables and every analysis script are released at \texttt{github.com/dmr666/RestoreOrNot} (made public upon acceptance; available to reviewers on request). Detector checkpoints are available from the corresponding author on reasonable request. The study is bit-reproducible: degradation noise is seeded from (file, family, level), and every number in this manuscript is regenerated by \texttt{scripts/make\_numbers\_sheet.py}.
 
 \textbf{Competing interests.} The author declares no competing interests.
@@ -479,29 +480,30 @@ We measured what image restoration actually buys a line-side defect detector, wi
 
 \begin{thebibliography}{99}
 \bibitem{r1} S. Sun, W. Ren, T. Wang, X. Cao. Rethinking image restoration for object detection. In: Advances in Neural Information Processing Systems (NeurIPS) 35, 2022.
-\bibitem{r2} Z. Cui, Y. Zhu, L. Gu, G.-J. Qi, X. Li, P. Gao, Z. Zhang, T. Harada. RestoreDet: degradation equivariant representation for object detection in low resolution images. arXiv:2201.02314, 2022. https://doi.org/10.48550/arXiv.2201.02314
-\bibitem{r3} X. Huang, X. Wang, Q. Teng, X. He. Degradation type-aware image restoration for effective object detection in adverse weather. Sensors 24(19):6330, 2024. https://doi.org/10.3390/s24196330
+\bibitem{r2} Z. Cui, Y. Zhu, L. Gu, G.-J. Qi, X. Li, P. Gao, Z. Zhang, T. Harada. RestoreDet: degradation equivariant representation for object detection in low resolution images. arXiv:2201.02314, 2022. \url{https://doi.org/10.48550/arXiv.2201.02314}
+\bibitem{r3} X. Huang, X. Wang, Q. Teng, X. He. Degradation type-aware image restoration for effective object detection in adverse weather. Sensors 24(19):6330, 2024. \url{https://doi.org/10.3390/s24196330}
 \bibitem{r12} D. Hendrycks, T. Dietterich. Benchmarking neural network robustness to common corruptions and perturbations. In: Proc. International Conference on Learning Representations (ICLR), 2019. arXiv:1903.12261
-\bibitem{r21} Y. Dong, C. Kang, J. Zhang, Z. Zhu, et al. Benchmarking robustness of 3D object detection to common corruptions. In: Proc. IEEE/CVF CVPR, 2023. https://doi.org/10.1109/CVPR52729.2023.00105
-\bibitem{r22} T. Beemelmanns, Q. Zhang, C. Geller, L. Eckstein. MultiCorrupt: a multi-modal robustness dataset and benchmark of LiDAR-camera fusion for 3D object detection. In: Proc. IEEE Intelligent Vehicles Symposium (IV), 2024. https://doi.org/10.1109/IV55156.2024.10588664
-\bibitem{r9} X. Lv, F. Duan, J. Jiang, X. Fu, L. Gan. Deep metallic surface defect detection: the new benchmark and detection network. Sensors 20(6):1562, 2020. https://doi.org/10.3390/s20061562
-\bibitem{r10} K. Song, Y. Yan. A noise robust method based on completed local binary patterns for hot-rolled steel strip surface defects. Applied Surface Science 285:858--864, 2013. https://doi.org/10.1016/j.apsusc.2013.09.002
-\bibitem{r29} C. Zhang, D. Xu, L. Zhang, W. Deng. Rail surface defect detection based on image enhancement and improved YOLOX. Electronics 12(12):2672, 2023. https://doi.org/10.3390/electronics12122672
-\bibitem{r4} K. Zuiderveld. Contrast limited adaptive histogram equalization. In: Graphics Gems IV, Academic Press, 1994, pp. 474--485. https://doi.org/10.1016/B978-0-12-336156-1.50061-6
-\bibitem{r5} C. Tomasi, R. Manduchi. Bilateral filtering for gray and color images. In: Proc. IEEE International Conference on Computer Vision (ICCV), 1998, pp. 839--846. https://doi.org/10.1109/ICCV.1998.710815
-\bibitem{r16} K. He, J. Sun, X. Tang. Single image haze removal using dark channel prior. IEEE Transactions on Pattern Analysis and Machine Intelligence 33(12):2341--2353, 2011. https://doi.org/10.1109/TPAMI.2010.168
-\bibitem{r6} K. Zhang, W. Zuo, Y. Chen, D. Meng, L. Zhang. Beyond a Gaussian denoiser: residual learning of deep CNN for image denoising. IEEE Transactions on Image Processing 26(7):3142--3155, 2017. https://doi.org/10.1109/TIP.2017.2662206
-\bibitem{r8} B. Lim, S. Son, H. Kim, S. Nah, K. M. Lee. Enhanced deep residual networks for single image super-resolution. In: Proc. IEEE CVPR Workshops, 2017. https://doi.org/10.1109/CVPRW.2017.151
-\bibitem{r7} X. Wang, L. Xie, C. Dong, Y. Shan. Real-ESRGAN: training real-world blind super-resolution with pure synthetic data. In: Proc. IEEE/CVF ICCV Workshops, 2021. https://doi.org/10.1109/ICCVW54120.2021.00217
-\bibitem{r23} X. Qin, Z. Wang, Y. Bai, X. Xie, H. Jia. FFA-Net: feature fusion attention network for single image dehazing. In: Proc. AAAI Conference on Artificial Intelligence 34(07), 2020, pp. 11908--11915. https://doi.org/10.1609/aaai.v34i07.6865
-\bibitem{r24} Y. Song, Z. He, H. Qian, X. Du. Vision transformers for single image dehazing. IEEE Transactions on Image Processing 32:1927--1941, 2023. https://doi.org/10.1109/TIP.2023.3256763
-\bibitem{r25} C. Guo, C. Li, J. Guo, C. C. Loy, J. Hou, S. Kwong, R. Cong. Zero-reference deep curve estimation for low-light image enhancement. In: Proc. IEEE/CVF CVPR, 2020, pp. 1777--1786. https://doi.org/10.1109/CVPR42600.2020.00185
+\bibitem{r21} Y. Dong, C. Kang, J. Zhang, Z. Zhu, et al. Benchmarking robustness of 3D object detection to common corruptions. In: Proc. IEEE/CVF CVPR, 2023. \url{https://doi.org/10.1109/CVPR52729.2023.00105}
+\bibitem{r22} T. Beemelmanns, Q. Zhang, C. Geller, L. Eckstein. MultiCorrupt: a multi-modal robustness dataset and benchmark of LiDAR-camera fusion for 3D object detection. In: Proc. IEEE Intelligent Vehicles Symposium (IV), 2024. \url{https://doi.org/10.1109/IV55156.2024.10588664}
+\bibitem{r9} X. Lv, F. Duan, J. Jiang, X. Fu, L. Gan. Deep metallic surface defect detection: the new benchmark and detection network. Sensors 20(6):1562, 2020. \url{https://doi.org/10.3390/s20061562}
+\bibitem{r10} K. Song, Y. Yan. A noise robust method based on completed local binary patterns for hot-rolled steel strip surface defects. Applied Surface Science 285:858--864, 2013. \url{https://doi.org/10.1016/j.apsusc.2013.09.002}
+\bibitem{r29} C. Zhang, D. Xu, L. Zhang, W. Deng. Rail surface defect detection based on image enhancement and improved YOLOX. Electronics 12(12):2672, 2023. \url{https://doi.org/10.3390/electronics12122672}
+\bibitem{r4} K. Zuiderveld. Contrast limited adaptive histogram equalization. In: Graphics Gems IV, Academic Press, 1994, pp. 474--485. \url{https://doi.org/10.1016/B978-0-12-336156-1.50061-6}
+\bibitem{r5} C. Tomasi, R. Manduchi. Bilateral filtering for gray and color images. In: Proc. IEEE International Conference on Computer Vision (ICCV), 1998, pp. 839--846. \url{https://doi.org/10.1109/ICCV.1998.710815}
+\bibitem{r16} K. He, J. Sun, X. Tang. Single image haze removal using dark channel prior. IEEE Transactions on Pattern Analysis and Machine Intelligence 33(12):2341--2353, 2011. \url{https://doi.org/10.1109/TPAMI.2010.168}
+\bibitem{r6} K. Zhang, W. Zuo, Y. Chen, D. Meng, L. Zhang. Beyond a Gaussian denoiser: residual learning of deep CNN for image denoising. IEEE Transactions on Image Processing 26(7):3142--3155, 2017. \url{https://doi.org/10.1109/TIP.2017.2662206}
+\bibitem{r8} B. Lim, S. Son, H. Kim, S. Nah, K. M. Lee. Enhanced deep residual networks for single image super-resolution. In: Proc. IEEE CVPR Workshops, 2017. \url{https://doi.org/10.1109/CVPRW.2017.151}
+\bibitem{r7} X. Wang, L. Xie, C. Dong, Y. Shan. Real-ESRGAN: training real-world blind super-resolution with pure synthetic data. In: Proc. IEEE/CVF ICCV Workshops, 2021. \url{https://doi.org/10.1109/ICCVW54120.2021.00217}
+\bibitem{r23} X. Qin, Z. Wang, Y. Bai, X. Xie, H. Jia. FFA-Net: feature fusion attention network for single image dehazing. In: Proc. AAAI Conference on Artificial Intelligence 34(07), 2020, pp. 11908--11915. \url{https://doi.org/10.1609/aaai.v34i07.6865}
+\bibitem{r24} Y. Song, Z. He, H. Qian, X. Du. Vision transformers for single image dehazing. IEEE Transactions on Image Processing 32:1927--1941, 2023. \url{https://doi.org/10.1109/TIP.2023.3256763}
+\bibitem{r25} C. Guo, C. Li, J. Guo, C. C. Loy, J. Hou, S. Kwong, R. Cong. Zero-reference deep curve estimation for low-light image enhancement. In: Proc. IEEE/CVF CVPR, 2020, pp. 1777--1786. \url{https://doi.org/10.1109/CVPR42600.2020.00185}
 \bibitem{r26} C. Wei, W. Wang, W. Yang, J. Liu. Deep Retinex decomposition for low-light enhancement. In: Proc. British Machine Vision Conference (BMVC), 2018. arXiv:1808.04560
-\bibitem{r27} C.-C. Lin, H.-E. Weng, S.-H. Lu, H.-Y. Liu. YOLO-HCS: a YOLO-based framework for small defect detection in industrial automated optical inspection. Machine Vision and Applications 37(6), 2026. https://doi.org/10.1007/s00138-026-01906-w
-\bibitem{r28} Y.-H. Shih, J.-H. Chen. Yolov7-pcbam: enhancing steel surface defect detection via partial convolution and attention mechanism. Machine Vision and Applications 37(2), 2026. https://doi.org/10.1007/s00138-025-01784-8
-\bibitem{r11} T.-Y. Lin, M. Maire, S. Belongie, et al. Microsoft COCO: common objects in context. In: Proc. European Conference on Computer Vision (ECCV), LNCS 8693, 2014, pp. 740--755. https://doi.org/10.1007/978-3-319-10602-1\_48
-\bibitem{r15} G. Jocher, A. Chaurasia, J. Qiu. Ultralytics YOLOv8 (software), 2023. https://github.com/ultralytics/ultralytics
-\bibitem{r13} S. Holm. A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics 6(2):65--70, 1979. https://doi.org/10.2307/4615733
-\bibitem{r14} T. G. Dietterich. Approximate statistical tests for comparing supervised classification learning algorithms. Neural Computation 10(7):1895--1923, 1998. https://doi.org/10.1162/089976698300017197
+\bibitem{r27} C.-C. Lin, H.-E. Weng, S.-H. Lu, H.-Y. Liu. YOLO-HCS: a YOLO-based framework for small defect detection in industrial automated optical inspection. Machine Vision and Applications 37(6), 2026. \url{https://doi.org/10.1007/s00138-026-01906-w}
+\bibitem{r28} Y.-H. Shih, J.-H. Chen. Yolov7-pcbam: enhancing steel surface defect detection via partial convolution and attention mechanism. Machine Vision and Applications 37(2), 2026. \url{https://doi.org/10.1007/s00138-025-01784-8}
+\bibitem{r11} T.-Y. Lin, M. Maire, S. Belongie, et al. Microsoft COCO: common objects in context. In: Proc. European Conference on Computer Vision (ECCV), LNCS 8693, 2014, pp. 740--755. \url{https://doi.org/10.1007/978-3-319-10602-1\_48}
+\bibitem{r15} G. Jocher, A. Chaurasia, J. Qiu. Ultralytics YOLOv8 (software), 2023. \url{https://github.com/ultralytics/ultralytics}
+\bibitem{r13} S. Holm. A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics 6(2):65--70, 1979. \url{https://doi.org/10.2307/4615733}
+\bibitem{r14} T. G. Dietterich. Approximate statistical tests for comparing supervised classification learning algorithms. Neural Computation 10(7):1895--1923, 1998. \url{https://doi.org/10.1162/089976698300017197}
 \end{thebibliography}
+
 \end{document}
