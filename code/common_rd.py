@@ -17,7 +17,8 @@ from pathlib import Path
 
 # ---------------------------------------------------------------- 路径
 PROJ = Path(os.environ.get("RD_ROOT") or Path(__file__).resolve().parent.parent)
-OUT = PROJ / "out"
+OUT = PROJ / "results" / "raw"   # 随包发布的结果表(脚本只读)
+TABLES = PROJ / "results" / "tables"
 TMP = PROJ / "_tmp_sets"          # 逐格临时图像集:评测后即删,峰值占用一个格
 RUNS = PROJ / "runs"              # ultralytics val 的 save_dir
 LOGS = PROJ / "logs"

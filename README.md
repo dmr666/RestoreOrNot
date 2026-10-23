@@ -1,10 +1,11 @@
-# RestoreOrNot — Does restoration-before-detection pay off?
+# RestoreOrNot — What does image restoration actually buy a line-side detector?
 
 Evaluation code and result tables for the study:
 
-> **Does restoration before detection pay off? A calibrated, cost-aware evaluation of
-> restoration-before-detection on industrial steel-surface defect images**
-> Lihua Dai (Zhongke Shurong Technology (Zhengzhou) Co., Ltd.) — manuscript under review, 2026.
+> **What Does Image Restoration Actually Buy a Line-Side Defect Detector? A
+> Degradation-Parameterized Cost–Benefit Study with an Oracle Upper Bound**
+> Lihua Dai (Zhongke Shurong Technology (Zhengzhou) Co., Ltd.) — submitted to
+> *Machine Vision and Applications*, 2026.
 
 The question is deliberately practical, not architectural: on a production inspection line,
 a restoration/enhancement stage is often inserted in front of the detector. We measure **how
@@ -33,8 +34,12 @@ image geometry and therefore invalidate pixel-coordinate labels.
 * **Reversibility splits by degradation family, not by "how good" the restorer is.**
   Haze is *exactly* invertible: GC10 haze L2 mAP50 `0.3563` → `0.6239` with an oracle
   inversion (clean baseline `0.6233`); NEU haze L2 `0.4716` → `0.7663` (baseline `0.7647`).
-  Blur is **not** recoverable even with the true kernel: GC10 defocus L2 `0.4407` (no
-  processing) → `0.3108` (oracle deconvolution), i.e. the oracle is *worse* than doing nothing.
+  Blur is recoverable **once the inverse is registered at the frequency origin and the
+  regularisation is chosen per cell**: GC10 defocus L2 `0.4407` (no processing) → `0.5746`
+  (registered Wiener, NSR = 1e-2; clean baseline `0.6233`), i.e. 73% of the lost mAP50 comes
+  back, and 32–115% across the mild→severe ladder. A kernel left unshifted displaces the
+  restored image by half the kernel size (18 px at σ = 6) and costs `0.212` mAP50 on that one
+  cell — which is what the first version of this repository had reported.
 * **A cheap generic enhancement often beats the "matching" specialist method.**
   On GC10 low-light+noise L2, bilateral (`+0.2059` mAP50) matches EDSR (`+0.2049`) and
   DnCNN (`+0.1838`) while costing 3.8 ms vs 75.4 s / 32.1 s per image on CPU.
@@ -43,8 +48,9 @@ image geometry and therefore invalidate pixel-coordinate labels.
   (`-0.4284` / `-0.6413`). Its "dark channel ≈ 0" prior does not hold on steel surfaces.
 * **Restoration applied to clean inputs is harmful in 9 of 10 cells tested.**
 * **Cross-seed noise is larger than many effects reported in this literature.**
-  Over 5 training seeds, per-cell identity spread is 0.029–0.086 mAP50; of 18 paired
-  arm-vs-identity contrasts (Holm-corrected), 0 change sign between single-seed and 5-seed means.
+  Over 5 training seeds, per-cell identity spread is 0.029–0.086 mAP50; of 24 paired
+  arm-vs-identity contrasts with Holm correction, 19 stay significant and none changes sign
+  between the single-seed and the 5-seed means.
 * **Cost is the decisive axis.** On one server CPU: detection median 100.6 ms/image
   (57.8–181.8 across cells), bilateral 3.8 ms, DCP 437 ms, DnCNN 32.1 s, EDSR 75.4 s.
   On a 4090: EDSR 527 ms, Real-ESRGAN 1.2 s.
@@ -72,6 +78,11 @@ Key result files:
 | `results/tables/numbers_sheet.md` | every number cited in the manuscript, with its source file |
 | `results/tables/threeway_table.md` | three-way verdict counts (harmful / helpful / neutral) |
 | `results/tables/stats_multiseed.md` | paired t-tests, 95% CI, Holm correction |
+| `results/tables/stats_multiseed_ext.md` | 24-test Holm family (adds the two blur cells) |
+| `results/tables/oracle_table.md` | oracle arm per cell: absolute mAP50 and % of lost accuracy recovered |
+| `results/raw/oracle_choice.csv` | which inverse operator (Wiener NSR level / Richardson–Lucy) won per blur cell |
+| `results/raw/cost_bench_classical_local.csv` | oracle and classical latency re-timed on the revision machine |
+| `results/raw/cost_bench_learned_reps.csv` | 5 repetitions of the three learned arms (run-to-run spread) |
 | `results/tables/scale_law.md` | why a degradation level calibrated on one dataset does not transfer |
 
 ## 4. Reproduction
@@ -82,7 +93,7 @@ Python 3.11. Install: `numpy`, `opencv-python`, `pycocotools`, `ultralytics`,
 The scripts read three roots from environment variables (no paths are hard-coded):
 
 ```bash
-export RD_ROOT=/path/to/this/repo            # writes go to $RD_ROOT/out, $RD_ROOT/runs
+export RD_ROOT=/path/to/this/repo            # results are read from $RD_ROOT/results/raw, runs go to $RD_ROOT/runs
 export PAPER3_ROOT=/path/to/steel-dataset    # GC10-DET-yolo/ and NEU-DET-split/ from the companion study
 export PAPER4_ROOT=/path/to/ptq-study        # detector ONNX files + ptq_eval.py from the companion study
 ```
@@ -96,7 +107,13 @@ python code/eval_arms.py               # classic + oracle grid  -> results_rd_fi
 python code/learned_arms.py --weights <dir>   # learned arms (GPU strongly advised)
 python code/make_stats.py              # paired tests + Holm -> stats_multiseed.md
 python code/make_numbers_sheet.py      # authoritative number table
+python code/verify_revision_numbers.py # checks the 43 numbers quoted in the manuscript (43 PASS / 0 FAIL)
 ```
+
+Scripts read the published tables from `results/raw/` and `results/tables/` and write new
+outputs there too, so a fresh clone reproduces the manuscript numbers without any data
+download. `verify_revision_numbers.py` re-derives every number the paper claims from those
+CSVs and exits non-zero on any mismatch.
 
 `eval_arms.py` is resumable per cell and appends to the CSV, so interrupted runs can be
 restarted without recomputation.
@@ -119,8 +136,8 @@ Code: MIT (see `LICENSE`). Result tables and figures: CC BY 4.0. Manuscript: © 
 
 ```bibtex
 @article{dai2026restoreornot,
-  title  = {Does restoration before detection pay off? A calibrated, cost-aware
-            evaluation of restoration-before-detection on industrial steel-surface defect images},
+  title  = {What Does Image Restoration Actually Buy a Line-Side Defect Detector? A
+            Degradation-Parameterized Cost--Benefit Study with an Oracle Upper Bound},
   author = {Dai, Lihua},
   year   = {2026},
   note   = {Manuscript under review}

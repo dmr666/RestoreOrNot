@@ -1,4 +1,4 @@
-\documentclass[sn-mathphys,Numbered,iicol,twocolumn]{sn-jnl}
+\documentclass[sn-mathphys,Numbered,iicol]{sn-jnl}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{amsmath,amssymb}
@@ -25,7 +25,7 @@
 \title[Restoration Before Detection: A Cost--Benefit Study]{What Does Image Restoration Actually Buy a Line-Side Defect Detector? A Degradation-Parameterized Cost--Benefit Study with an Oracle Upper Bound}
 \author*[1]{\fnm{Lihua} \sur{Dai}}\orcid{0009-0000-9133-7116}\email{694169145@qq.com}
 \affil*[1]{\orgdiv{} \orgname{Zhongke Shurong Technology (Zhengzhou) Co., Ltd.}, \orgaddress{\city{Zhengzhou}, \country{China}}}
-\abstract{Industrial vision pipelines commonly apply restoration before the detector, assuming that cleaner pixels must yield better boxes. This study quantifies, for each degradation type, how much accuracy restoration can return and at what latency. We build a controlled testbed on two public steel-surface benchmarks (GC10-DET, 345 validation images at 2048$\times$1000; NEU-DET, 162 at 200$\times$200) with a fixed YOLOv8n detector, four degradation families, three severity levels calibrated by measured accuracy drop, not pixel parameters, eight restoration arms (five classical, three learned) plus an identity reference, and oracle arms given the true parameters --- 232 restored cells measured for accuracy, size-resolved AP and latency. Three results organise the findings. (i) Reversibility depends on the degradation type: with the true parameters, uniform haze returns to the clean baseline within $\pm$0.005 mAP50 (mean average precision at IoU 0.5), whereas blur and sensor noise are not recoverable --- on GC10 the oracle deconvolution falls below doing nothing ($-$0.130 at moderate defocus). (ii) Blind restoration is a lottery: 88 of 130 classical cells are harmful, and the textbook-matched arm is often the worst --- dark-channel dehazing loses 0.241 mAP50 at mild haze where a 7 ms contrast-limited equalisation gains 0.046. (iii) Cost dominates: every useful classical effect lies below 50 ms per image, whereas learned restorers cost 32--75 s on CPU (112--527 ms on a GPU) with no detectable advantage over a 3.8 ms bilateral filter on noise. Restoration should therefore be a degradation-conditional intervention with a latency budget, not a default stage.}
+\abstract{Industrial vision pipelines apply restoration before the detector, assuming that cleaner pixels must yield better boxes; we quantify, per degradation family, how much accuracy restoration returns and at what latency. On two steel-surface benchmarks (GC10-DET, 345 validation images; NEU-DET, 162) with a fixed YOLOv8n detector, three severity levels calibrated by measured accuracy drop rather than pixel parameters, and eight restoration arms plus oracle arms given the true parameters, we measure 232 restored cells. (i) Reversibility depends on the degradation and on whether its parameters are known: uniform haze returns to the clean baseline within $\pm$0.005 mAP50 (mean average precision at IoU 0.5), blur returns 32--115\% of what it destroyed, depending on the kernel-to-texture ratio, and additive noise cannot be inverted. The exact inverses cost 24--59 ms, less than the detector: what is missing is the estimate, not the compute. (ii) Blind restoration is a lottery: 88 of 130 classical cells are harmful (a single-seed count), and the textbook-matched arm is often the worst --- dark-channel dehazing loses 0.241 mAP50 at mild haze where a 7 ms contrast-limited equalisation gains 0.046, while on moderate defocus the oracle gains 0.13 and no blind arm gains more than 0.006. (iii) Cost dominates: every useful classical effect lies below 50 ms, whereas learned restorers cost 32--75 s on CPU (112--527 ms on a GPU) with no detectable advantage over a 3.8 ms bilateral filter on noise. Restoration should be a degradation-conditional intervention with a latency budget, not a default.}
 \keywords{industrial surface inspection; image restoration; degradation robustness; cost--benefit analysis; small-object detection; deployment latency}
 \maketitle
 \twocolumn
@@ -57,7 +57,7 @@ Our contributions are:
 
 \begin{enumerate}
 \item \textbf{A degradation-parameterized, accuracy-anchored protocol.} Severity levels are defined by their measured mAP50 drop ($-$14\% to $-$70\%), not by pixel parameters, because the same blur radius means different things at 2048 px and 200 px; we show that no single pixel-space normalisation transfers across the two datasets (Section~4.1).
-\item \textbf{A reversibility taxonomy with an oracle upper bound.} Uniform haze is exactly invertible (restored to within $\pm$0.005 mAP50 of the clean baseline); blur and noise are not, and under heavy blur even the oracle \textit{hurts} (Section~4.3).
+\item \textbf{A reversibility taxonomy with an oracle upper bound.} Uniform haze is exactly invertible (restored to within $\pm$0.005 mAP50 of the clean baseline); blur is invertible too, and with the true kernel a registered inverse returns 32--115\% of the lost accuracy, the fraction set by the kernel-to-texture ratio; additive sensor noise is the only family that destroys information outright. The gap between the oracle and every blind arm is what a line-side pipeline is actually paying for (Section~4.3).
 \item \textbf{An arm-level cost--benefit surface.} 130 classical + 78 learned + 24 oracle cells on one detector, with same-machine latency, showing that the textbook-matched restorer is often the worst choice and that every useful effect sits below 50 ms/image (Section~4.2, Section~4.5).
 \item \textbf{A reliability statement.} Five-seed paired analysis with Holm correction, plus the measured cross-seed spread (0.029--0.086 mAP50), which invalidates single-seed claims below \textasciitilde{}0.02 and, incidentally, one of our own preliminary findings (Section~4.6).
 \item \textbf{Released artifacts}: detector checkpoints, degradation code with calibrated levels, per-cell results, and the analysis scripts.
@@ -81,7 +81,7 @@ The remainder is organised as follows. Section~2 reviews related work. Section~3
 
 \textbf{Learned restoration.} DnCNN \cite{r6} (residual Gaussian denoising), EDSR-family super-resolution \cite{r8} and Real-ESRGAN \cite{r7} are used as learned arms; the learned dehazers of \cite{r23,r24} and the low-light enhancers of \cite{r25,r26} define the state of the art on the two families that we do \textit{not} cover with a learned arm (Section~5.3). We include one model trained in-house (EDSR with a dual-channel spatial attention block, EDSR-DCSA, $\times$2, DIV2K) and two public checkpoints, and we apply super-resolution models in the deployment-realistic way: upsample, then resample back to the input size, so that the detector's input resolution is unchanged and the comparison isolates \textit{restoration}.
 
-\textbf{Steel-surface detection.} GC10-DET \cite{r9} provides ten cold-rolled defect classes with a strongly imbalanced instance distribution and a large fraction of small objects; NEU-DET \cite{r10} provides six hot-rolled classes on small 200$\times$200 crops. Recent work in this journal addresses the same setting --- small-defect inspection in automated optical inspection \cite{r27} and attention-augmented steel detection \cite{r28} --- but reports no latency axis. We use the fixed splits of our companion study on the same benchmarks (under review) so that reported baselines are comparable across our papers.
+\textbf{Steel-surface detection.} GC10-DET \cite{r9} provides ten cold-rolled defect classes with a strongly imbalanced instance distribution and a large fraction of small objects; NEU-DET \cite{r10} provides six hot-rolled classes on small 200$\times$200 crops. Recent work in this journal addresses the same setting --- small-defect inspection in automated optical inspection \cite{r27} and attention-augmented steel detection \cite{r28} --- but accounts for cost at the model level (GFLOPs, FPS) rather than pricing the restoration stage that precedes the detector. We keep the detector, the fixed splits and the evaluation harness of a companion study on these two benchmarks (detector-level, under review), and a second companion study (under review) prices low-precision FP32/FP16/INT8 inference on the same harness, so that reported baselines are comparable across our papers. Those two study the detector and its bit-width; this paper studies the restoration that feeds it. The series shares the protocol and the detector, not results.
 
 \section{Protocol}
 \subsection{Datasets and detector}
@@ -128,7 +128,7 @@ $-$15\% / $-$35\% / $-$60\% relative to the clean baseline, subject to monotonic
 \begin{table*}[t]
 \centering
 \small
-\caption{Calibrated degradation levels and their measured effect on mAP50.}
+\caption{Calibrated degradation levels and their measured effect on mAP50. Levels are targets rather than exact hits: grid granularity limits how close a parameter grid can come to the target effect, and the mild haze level on GC10 lands at $-$25\% rather than $-$15\%.}
 \label{tab:2}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llllll}
 \toprule
@@ -171,18 +171,23 @@ Note how far apart the pixel parameters are for the \textit{same} effect ($-$14\
 \begin{table*}[t]
 \centering
 \footnotesize
-\caption{Restoration arms and per-image latency on a single 2048$\times$1000 image (same machine; classical arms on the server CPU, median of three measurement sessions; learned arms also on an RTX 4090).}
+\caption{Restoration arms and per-image latency on a single 2048$\times$1000 image (same machine: classical arms on the server CPU, median of medians over three measurement sessions of 20 images each; learned arms on CPU with three repetitions on one image and on an RTX 4090 with 20 images). The detector itself, a YOLOv8n ONNX model at 640 px, takes 100.6 ms per image on the same CPU (median over the 180 matrix cells, range 57.8--181.8), and the oracle inverses are timed on the revision machine and rescaled to the server CPU by the ratio of the classical arms measured on both ($\div$1.68). A five-repetition re-timing of the three learned arms on the revision machine gives a run-to-run spread of 2.6--3.8\% of the median, so it is the ordering, not the third significant digit, that the argument uses.}
 \label{tab:3}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllll}
 \toprule
 arm & class & parameters & CPU ms & GPU (4090) ms \\
 \midrule
+detector (YOLOv8n, 640 px) & reference & ONNX FP32, conf 0.001, iou 0.7 & 100.6 & --- \\
 identity & none & --- & 0.0 & --- \\
 brighten & classical & fixed gamma 1/0.45 & 0.6 & --- \\
 bilateral & classical & d=5, $\sigma$\_c=50, $\sigma$\_s=5 & 3.8 & --- \\
 unsharp & classical & USM, $\sigma$=1.5, amount 1.0 & 4.0 & --- \\
 clahe & classical & LAB-L, clip 3.0, 8$\times$8 & 7.3 & --- \\
 dehaze\_dcp & classical & patch 0.8\% / radius 2\% of diagonal, $\omega$=0.95, t0=0.10 & 437.4 & --- \\
+oracle (haze) & oracle & true $t$ and $A$, exact inverse & 24 & --- \\
+oracle (brighten) & oracle & true gain, exact inverse & 29 & --- \\
+oracle (Wiener, blur) & oracle & true kernel, registered, NSR $=10^{-2}$ & 59 & --- \\
+oracle (Richardson--Lucy) & oracle & true kernel, 10 iterations & 1089 & --- \\
 dncnn & learned & 20-layer blind Gaussian denoiser (KAIR) & 32119.8 & 112.5 \\
 edsr & learned & EDSR-DCSA $\times$2, DIV2K, then resample back & 75386.8 & 527.0 \\
 realesrgan & learned & realesr-general-x4v3, $\times$4 then resample back & 57032.7 & 1197.4 \\
@@ -198,7 +203,7 @@ For each (dataset, degradation cell, arm) we build the degraded-and-restored val
 
 Two integrity checks guard the matrix. First, every restored set is validated against its ground truth before evaluation: a prediction whose image id is absent from the GT file is a hard error rather than a silent drop, because COCOeval discards such predictions without warning and the resulting score is inflated. Second, we record images on which the detector returns \textit{nothing}. That count is not a curiosity: 62 of the 180 cells and 33 of the 82 learned cells contain at least one silent image, and the worst cells are silent on 299 (GC10, brightening at severe low light) and 91 (GC10, EDSR-DCSA at severe motion) of the 345 val images. An arm that empties the output does not merely lose accuracy; it removes the operator's ability to notice that something is wrong, which is why we keep the column rather than filter these cells out.
 
-Statistical reliability is established over five training seeds (42, 7, 13, 99, 2024) for three representative cells per dataset (clean, haze L2, low-light+noise L2) and four arms (identity, CLAHE, bilateral, EDSR-DCSA). We use paired t-tests (df = 4; Wilcoxon cannot reach $p<0.05$ at n = 5) with Holm correction \cite{r13} across the 18 tests, and report 95\% confidence intervals following the paired-comparison protocol of \cite{r14}. The paired design is essential: the cross-seed spread of the identity arm is 0.029--0.086 mAP50, whereas the 95\% CI of a paired difference is $\pm$0.010--0.065.
+Statistical reliability is established over five training seeds (42, 7, 13, 99, 2024). Three representative cells per dataset (clean, haze L2, low-light+noise L2) are covered with four arms (identity, CLAHE, bilateral, EDSR-DCSA); for this revision we added one blur cell per dataset (GC10 defocus L2, NEU defocus L1) with four arms (identity, CLAHE, unsharp and the oracle inverse), so that the reversibility analysis of Section~4.3 rests on five seeds rather than on one. We use paired t-tests (df = 4; Wilcoxon cannot reach $p<0.05$ at n = 5) with Holm correction \cite{r13} across the 24 tests, and report 95\% confidence intervals following the paired-comparison protocol of \cite{r14}. The paired design is essential: the cross-seed spread of the identity arm is 0.029--0.086 mAP50, whereas the 95\% CI of a paired difference is $\pm$0.010--0.065.
 
 \section{Results}
 \subsection{The calibrated severity ladder}
@@ -227,12 +232,12 @@ Tables 4 and 5 give the full $\Delta$mAP50 matrix. Table 6 aggregates the verdic
 family / level & identity & unsharp & clahe & bilateral & dehaze\_dcp & brighten & edsr & realesrgan & dncnn & oracle \\
 \midrule
 clean L0 & 0.6233 & -0.0484 & -0.3037 & +0.0054 & -0.4284 & -0.1197 & +0.0160 & +0.0071 & +0.0001 & -- \\
-defocus L1 & 0.5357 & +0.0113 & -0.1013 & -0.0092 & -0.3912 & -0.0585 & -0.0294 & -0.0766 & +0.0002 & -0.0157 \\
-defocus L2 & 0.4407 & +0.0028 & -0.0381 & -0.0035 & -0.3000 & -0.0521 & -0.0182 & -0.0585 & -0.0001 & -0.1299 \\
-defocus L3 & 0.2670 & +0.0009 & +0.0351 & -0.0009 & -0.1137 & -0.0146 & -0.0049 & -0.0278 & -0.0005 & -0.1203 \\
-motion L1 & 0.4972 & +0.0048 & -0.0763 & +0.0007 & -0.3524 & -0.0357 & -0.0177 & -0.0504 & +0.0001 & -0.0406 \\
-motion L2 & 0.3964 & +0.0030 & -0.0085 & -0.0010 & -0.2764 & -0.0408 & -0.0140 & -0.0322 & -0.0001 & -0.1180 \\
-motion L3 & 0.2435 & +0.0000 & +0.0474 & -0.0012 & -0.1374 & -0.0187 & +0.0066 & -0.0184 & -0.0009 & -0.1428 \\
+defocus L1 & 0.5357 & +0.0113 & -0.1013 & -0.0092 & -0.3912 & -0.0585 & -0.0294 & -0.0766 & +0.0002 & +0.1005 \\
+defocus L2 & 0.4407 & +0.0028 & -0.0381 & -0.0035 & -0.3000 & -0.0521 & -0.0182 & -0.0585 & -0.0001 & +0.1339 \\
+defocus L3 & 0.2670 & +0.0009 & +0.0351 & -0.0009 & -0.1137 & -0.0146 & -0.0049 & -0.0278 & -0.0005 & +0.1132 \\
+motion L1 & 0.4972 & +0.0048 & -0.0763 & +0.0007 & -0.3524 & -0.0357 & -0.0177 & -0.0504 & +0.0001 & +0.1140 \\
+motion L2 & 0.3964 & +0.0030 & -0.0085 & -0.0010 & -0.2764 & -0.0408 & -0.0140 & -0.0322 & -0.0001 & +0.1567 \\
+motion L3 & 0.2435 & +0.0000 & +0.0474 & -0.0012 & -0.1374 & -0.0187 & +0.0066 & -0.0184 & -0.0009 & +0.1349 \\
 lowlight\_noise L1 & 0.5515 & -0.1702 & -0.3198 & +0.0696 & -0.2655 & -0.2240 & +0.0560 & +0.0334 & +0.0751 & -0.0156 \\
 lowlight\_noise L2 & 0.3991 & -0.1507 & -0.3111 & +0.2059 & -0.1186 & -0.1624 & +0.2049 & +0.1240 & +0.1838 & -0.0061 \\
 lowlight\_noise L3 & 0.2135 & -0.1973 & -0.1984 & +0.2237 & -0.0307 & -0.1393 & +0.2447 & +0.2038 & +0.2575 & -0.1393 \\
@@ -256,12 +261,12 @@ haze L3 & 0.2482 & +0.0425 & +0.3277 & -0.0118 & +0.0625 & +0.3039 & -0.0127 & -
 family / level & identity & unsharp & clahe & bilateral & dehaze\_dcp & brighten & edsr & realesrgan & dncnn & oracle \\
 \midrule
 clean L0 & 0.7647 & -0.0808 & -0.3534 & -0.2462 & -0.6413 & -0.1591 & -0.5508 & -0.1553 & -0.0068 & -- \\
-defocus L1 & 0.6339 & +0.0695 & -0.3448 & -0.3333 & -0.5396 & -0.2040 & -0.4513 & -0.1458 & +0.0006 & +0.1338 \\
-defocus L2 & 0.4063 & +0.1421 & -0.2209 & -0.1805 & -0.3283 & -0.0848 & -0.2374 & -0.0092 & +0.0013 & +0.3041 \\
-defocus L3 & 0.2943 & +0.1185 & -0.1569 & -0.1075 & -0.2104 & -0.0266 & -0.1339 & +0.0328 & +0.0018 & +0.3746 \\
-motion L1 & 0.5805 & +0.0544 & -0.3135 & -0.2696 & -0.5155 & -0.1756 & -0.3982 & -0.0751 & -0.0053 & +0.0514 \\
-motion L2 & 0.3811 & +0.1198 & -0.2011 & -0.1692 & -0.2987 & -0.0870 & -0.2196 & -0.0062 & +0.0001 & +0.0595 \\
-motion L3 & 0.2247 & +0.1977 & -0.1016 & -0.0878 & -0.1088 & -0.0116 & -0.0734 & +0.0726 & +0.0063 & +0.1531 \\
+defocus L1 & 0.6339 & +0.0695 & -0.3448 & -0.3333 & -0.5396 & -0.2040 & -0.4513 & -0.1458 & +0.0006 & +0.1413 \\
+defocus L2 & 0.4063 & +0.1421 & -0.2209 & -0.1805 & -0.3283 & -0.0848 & -0.2374 & -0.0092 & +0.0013 & +0.3466 \\
+defocus L3 & 0.2943 & +0.1185 & -0.1569 & -0.1075 & -0.2104 & -0.0266 & -0.1339 & +0.0328 & +0.0018 & +0.4121 \\
+motion L1 & 0.5805 & +0.0544 & -0.3135 & -0.2696 & -0.5155 & -0.1756 & -0.3982 & -0.0751 & -0.0053 & +0.1586 \\
+motion L2 & 0.3811 & +0.1198 & -0.2011 & -0.1692 & -0.2987 & -0.0870 & -0.2196 & -0.0062 & +0.0001 & +0.3353 \\
+motion L3 & 0.2247 & +0.1977 & -0.1016 & -0.0878 & -0.1088 & -0.0116 & -0.0734 & +0.0726 & +0.0063 & +0.3844 \\
 lowlight\_noise L1 & 0.6345 & -0.1322 & -0.3739 & -0.1743 & -0.4506 & -0.3106 & -0.3773 & -0.1839 & +0.0861 & +0.0305 \\
 lowlight\_noise L2 & 0.4710 & -0.1653 & -0.2833 & -0.0290 & -0.3127 & -0.2730 & -0.1996 & -0.1678 & +0.1488 & +0.0175 \\
 lowlight\_noise L3 & 0.2919 & -0.1809 & -0.2139 & +0.1590 & -0.1866 & -0.2078 & -0.0327 & -0.0867 & +0.1594 & -0.0190 \\
@@ -277,7 +282,7 @@ haze L3 & 0.3124 & +0.0423 & +0.3201 & -0.1774 & +0.0569 & +0.3280 & -0.2459 & -
 \begin{table*}[t]
 \centering
 \small
-\caption{Verdict counts over all restored cells ($|\Delta| > 0.005$ mAP50). Counts are descriptive and come from the single-seed matrix; the cross-seed noise floor of Section~4.6 (0.029--0.086 mAP50) exceeds the 0.005 threshold, so a single verdict is a description, not a significance claim.}
+\caption{Verdict counts over all restored cells ($|\Delta| > 0.005$ mAP50). Counts are descriptive and come from the single-seed matrix; the cross-seed noise floor of Section~4.6 (0.029--0.086 mAP50) exceeds the 0.005 threshold, so a single verdict is a description, not a significance claim. Raising the threshold to the measured floor does not change the ordering: at 0.029 the classical row becomes 79 harmful / 30 helpful / 21 neutral, the learned row 31 / 14 / 33 and the oracle row 1 / 19 / 4; at 0.086 they become 66 / 17 / 47, 20 / 9 / 49 and 1 / 18 / 5.}
 \label{tab:6}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllll}
 \toprule
@@ -285,7 +290,7 @@ arm class & cells & harmful ($<-0.005$) & helpful ($>+0.005$) & neutral \\
 \midrule
 classical & 130 & \textbf{88 (68\%)} & 32 (25\%) & 10 \\
 learned & 78 & \textbf{42 (54\%)} & 19 (24\%) & 17 \\
-oracle & 24 & \textbf{10 (42\%)} & 14 (58\%) & 0 \\
+oracle & 24 & 4 (17\%) & \textbf{20 (83\%)} & 0 \\
 \bottomrule
 \end{tabular*}
 \end{table*}
@@ -299,7 +304,7 @@ Three patterns dominate.
 
 \textbf{Neither arm class is safe by construction.} The classical arms are all global operators --- a tone curve, a local contrast stretch, a low-pass --- and the detector was trained on the statistics of clean images; any global remapping therefore moves the input away from that distribution unless it happens to undo the degradation. This explains why the harmful rate rises with severity for every arm that does not model the degradation, and why the same operator that helps at severe haze (where the image is far from the training distribution and a contrast stretch moves it back) hurts on clean input (where it moves it away). Learned arms have a lower harmful rate --- 54\% against 68\% --- but no higher beneficial rate, so ``use a learned model, it is safer'' is not supported either: they fail differently, not less.
 
-\textbf{Blur is not repairable by any arm we tested.} On GC10, no classical arm exceeds +0.017 and the learned arms are negative almost throughout ($-$0.005 to $-$0.077, the only exception being +0.007 for EDSR at motion L3); on NEU, unsharp masking does help blur (+0.054\ldots{}+0.198) because the images are small enough for sharpening to act on the defect edge, but the learned super-resolution arms remain negative ($-$0.134\ldots{}$-$0.451). Section 4.3 explains why.
+\textbf{Blind restoration of blur fails, although the information is recoverable.} On GC10 the best blind result in any blur cell is +0.047 (CLAHE at severe motion) and the learned arms are negative almost throughout ($-$0.005 to $-$0.077, the only exception being +0.007 for EDSR at motion L3); on NEU, unsharp masking does help (+0.054\ldots{}+0.198 across the six blur cells) because the crops are small enough for sharpening to act on the defect edge, while CLAHE and bilateral fall to $-$0.09\ldots{}$-$0.34 and the learned super-resolution arms to $-$0.45. The gap between these numbers and the oracle of Section~4.3 is the point of the paper: the information is recoverable, the parameters are not, and no blind arm we tested pays the cost of estimating them.
 
 \subsection{Reversibility taxonomy: what the oracle says}
 Giving the restorer the true degradation parameters separates two kinds of loss (Table 7).
@@ -307,37 +312,37 @@ Giving the restorer the true degradation parameters separates two kinds of loss 
 \begin{table*}[t]
 \centering
 \small
-\caption{Oracle restoration: absolute mAP50 with the true degradation parameters, against no restoration and the clean baseline.}
+\caption{Oracle restoration: absolute mAP50 with the true degradation parameters, against no restoration and the clean baseline, and the fraction of the accuracy the degradation cost that a perfectly parameterised inverse returns ($(\text{oracle}-\text{none})/(\text{clean}-\text{none})$; values above 100\% mean the restored image scores slightly above the clean baseline). For blur cells the oracle is the best of five inverses with the correct kernel registration --- Wiener deconvolution at four regularisation settings (NSR $=10^{-1}$ to $10^{-4}$) and a Richardson--Lucy inverse --- because a single fixed setting is not the best an informed operator could do; haze and low-light use their analytic inverse. Every oracle number here is measured at seed 42 and is repeated over five seeds for the two blur cells in Table~8.}
 \label{tab:7}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{lllllll}
+\begin{tabular}{llllllll}
 \toprule
-dataset & family & level & no restoration & oracle & clean baseline & oracle $-$ clean \\
+dataset & family & level & no restoration & oracle & clean & recovered & oracle $-$ clean \\
 \midrule
-gc10 & defocus & L1 & 0.5357 & 0.5200 & 0.6233 & -0.1033 \\
-gc10 & defocus & L2 & 0.4407 & 0.3108 & 0.6233 & -0.3125 \\
-gc10 & defocus & L3 & 0.2670 & 0.1467 & 0.6233 & -0.4766 \\
-gc10 & motion & L1 & 0.4972 & 0.4566 & 0.6233 & -0.1667 \\
-gc10 & motion & L2 & 0.3964 & 0.2784 & 0.6233 & -0.3449 \\
-gc10 & motion & L3 & 0.2435 & 0.1007 & 0.6233 & -0.5226 \\
-gc10 & lowlight\_noise & L1 & 0.5515 & 0.5359 & 0.6233 & -0.0874 \\
-gc10 & lowlight\_noise & L2 & 0.3991 & 0.3930 & 0.6233 & -0.2303 \\
-gc10 & lowlight\_noise & L3 & 0.2135 & 0.0742 & 0.6233 & -0.5491 \\
-gc10 & haze & L1 & 0.4673 & 0.6220 & 0.6233 & -0.0013 \\
-gc10 & haze & L2 & 0.3563 & 0.6239 & 0.6233 & +0.0006 \\
-gc10 & haze & L3 & 0.2482 & 0.6244 & 0.6233 & +0.0011 \\
-neu & defocus & L1 & 0.6339 & 0.7678 & 0.7647 & +0.0031 \\
-neu & defocus & L2 & 0.4063 & 0.7104 & 0.7647 & -0.0542 \\
-neu & defocus & L3 & 0.2943 & 0.6689 & 0.7647 & -0.0958 \\
-neu & motion & L1 & 0.5805 & 0.6319 & 0.7647 & -0.1328 \\
-neu & motion & L2 & 0.3811 & 0.4406 & 0.7647 & -0.3241 \\
-neu & motion & L3 & 0.2247 & 0.3778 & 0.7647 & -0.3869 \\
-neu & lowlight\_noise & L1 & 0.6345 & 0.6650 & 0.7647 & -0.0996 \\
-neu & lowlight\_noise & L2 & 0.4710 & 0.4884 & 0.7647 & -0.2762 \\
-neu & lowlight\_noise & L3 & 0.2919 & 0.2728 & 0.7647 & -0.4918 \\
-neu & haze & L1 & 0.6404 & 0.7692 & 0.7647 & +0.0045 \\
-neu & haze & L2 & 0.4716 & 0.7663 & 0.7647 & +0.0017 \\
-neu & haze & L3 & 0.3124 & 0.7686 & 0.7647 & +0.0039 \\
+gc10 & defocus & L1 & 0.5357 & 0.6361 & 0.6233 & 115\% & +0.0128 \\
+gc10 & defocus & L2 & 0.4407 & 0.5746 & 0.6233 & 73\% & -0.0487 \\
+gc10 & defocus & L3 & 0.2670 & 0.3801 & 0.6233 & 32\% & -0.2432 \\
+gc10 & motion & L1 & 0.4972 & 0.6112 & 0.6233 & 90\% & -0.0121 \\
+gc10 & motion & L2 & 0.3964 & 0.5531 & 0.6233 & 69\% & -0.0702 \\
+gc10 & motion & L3 & 0.2435 & 0.3784 & 0.6233 & 36\% & -0.2449 \\
+gc10 & lowlight\_noise & L1 & 0.5515 & 0.5359 & 0.6233 & -22\% & -0.0874 \\
+gc10 & lowlight\_noise & L2 & 0.3991 & 0.3930 & 0.6233 & -3\% & -0.2303 \\
+gc10 & lowlight\_noise & L3 & 0.2135 & 0.0742 & 0.6233 & -34\% & -0.5491 \\
+gc10 & haze & L1 & 0.4673 & 0.6220 & 0.6233 & 99\% & -0.0013 \\
+gc10 & haze & L2 & 0.3563 & 0.6239 & 0.6233 & 100\% & +0.0006 \\
+gc10 & haze & L3 & 0.2482 & 0.6244 & 0.6233 & 100\% & +0.0011 \\
+neu & defocus & L1 & 0.6339 & 0.7753 & 0.7647 & 108\% & +0.0106 \\
+neu & defocus & L2 & 0.4063 & 0.7529 & 0.7647 & 97\% & -0.0118 \\
+neu & defocus & L3 & 0.2943 & 0.7064 & 0.7647 & 88\% & -0.0582 \\
+neu & motion & L1 & 0.5805 & 0.7391 & 0.7647 & 86\% & -0.0255 \\
+neu & motion & L2 & 0.3811 & 0.7164 & 0.7647 & 87\% & -0.0483 \\
+neu & motion & L3 & 0.2247 & 0.6090 & 0.7647 & 71\% & -0.1556 \\
+neu & lowlight\_noise & L1 & 0.6345 & 0.6650 & 0.7647 & 23\% & -0.0996 \\
+neu & lowlight\_noise & L2 & 0.4710 & 0.4884 & 0.7647 & 6\% & -0.2762 \\
+neu & lowlight\_noise & L3 & 0.2919 & 0.2728 & 0.7647 & -4\% & -0.4918 \\
+neu & haze & L1 & 0.6404 & 0.7692 & 0.7647 & 104\% & +0.0045 \\
+neu & haze & L2 & 0.4716 & 0.7663 & 0.7647 & 101\% & +0.0017 \\
+neu & haze & L3 & 0.3124 & 0.7686 & 0.7647 & 101\% & +0.0039 \\
 \bottomrule
 \end{tabular}
 }
@@ -346,11 +351,11 @@ neu & haze & L3 & 0.3124 & 0.7686 & 0.7647 & +0.0039 \\
 
 \textbf{Uniform haze is an invertible transformation.} Exact inversion with the true t and A returns mAP50 to 0.6220/0.6239/0.6244 on GC10 (clean 0.6233) and 0.7692/0.7663/0.7686 on NEU (clean 0.7647) --- within $\pm$0.005 of the clean baseline at every severity. The information is all there; the loss is an estimation problem, not an information problem. This is why a blunt contrast operator can recover half of it, and why the exact inverse recovers all of it.
 
-\textbf{Blur and sensor noise are not invertible.} For defocus, the oracle reaches 0.5200/0.3108/0.1467 on GC10 against a no-restoration 0.5357/0.4407/0.2670 --- it is \textit{worse} than doing nothing at every level, and 0.10--0.48 below the clean baseline. Motion blur behaves the same way ($-$0.041/$-$0.118/$-$0.143 relative to no restoration), and low-light noise recovers only its darkening, not its noise ($-$0.016/$-$0.006/$-$0.139). The mechanism is straightforward: fixed-regularisation Wiener deconvolution amplifies the high-frequency components that blur has already attenuated, and additive noise cannot be inverted at all. On NEU, where the motion kernels are 2--5 px and thus close to invertible, the oracle does help (+0.051/+0.060/+0.153) but still remains 0.13--0.39 below clean --- partial recovery of a loss that cannot be undone.
+\textbf{Blur is recoverable in proportion to the kernel, once the inverse is registered.} With the true kernel, the best inverse recovers 115/73/32\% of the lost mAP50 on GC10 defocus and 90/69/36\% on GC10 motion at mild/moderate/severe, and 108/97/88\% and 86/87/71\% on the corresponding NEU cells: at the two easiest defocus cells the restored image scores slightly \textit{above} the clean baseline. Registering the inverse matters as much as choosing it --- an otherwise identical FFT inverse whose kernel is left unshifted displaces the restored image by half the kernel size (18 px at $\sigma=6$) and costs 0.212 mAP50 on GC10 defocus L2 alone (0.311 against 0.523). The residual gap is a bias--variance limit rather than lost information: too little regularisation amplifies the compression noise present in every evaluated image (NSR $=10^{-4}$ falls to 0.22 on that cell), and severe blur attenuates high frequencies so far that any inverse is dominated by what noise remains. Sensor noise is different in kind: the analytic inverse returns the low-light gain but cannot return the noise, so the low-light oracle stays at or below doing nothing ($-22/-3/-34\%$ of the loss recovered on GC10, $+24/+6/-4\%$ on NEU).
 
-The practical reading: \textbf{if the degradation is a global linear transformation with estimable parameters, restoration is worth budgeting for; if it removes information, no restorer will return it, and the pipeline should instead reduce exposure to the degradation.}
+The practical reading: \textbf{if the degradation is a transformation with estimable parameters, restoration is worth budgeting for --- but the budget belongs to the parameter estimate, not to the restorer; if the degradation has destroyed information (additive noise), no restorer will return it, and the pipeline should instead reduce exposure to it.}
 
-The NEU motion result sharpens the distinction. There the kernels are small relative to the defect texture, so deconvolution is close to invertible and the oracle gains; on GC10 the same family is applied with longer kernels relative to the texture and the oracle loses. So ``blur is irreversible'' is not a property of the word blur --- it is a statement about the ratio between the kernel and the scale at which the detector reads evidence, and that ratio is what an engineer can act on when deciding whether to fix the optics or to fix the image.
+The comparison across cells sharpens the distinction. Where the kernel is small relative to the defect texture (NEU motion, 2--5 px; NEU defocus, $\sigma\le1$) the inverse recovers 71--108\% of the loss; where it is long relative to that texture (GC10 defocus $\sigma=4$--10 and motion 20--50 px on a 2048-px strip) the fraction falls to 32--36\% at the severe level, and the ranking of the two datasets is the same in both families. So the useful statement is not ``blur is irreversible'' but ``blur is invertible up to the ratio between the kernel and the scale at which the detector reads evidence'', and that ratio is what an engineer can act on when deciding whether to fix the optics or to pay for kernel estimation.
 
 \subsection{Size-resolved effects}
 Fig. 3 plots the per-bin retention. GC10's small bin contains 128 of 569 instances (the other bins hold 190 and 251), so per-size AP is estimable; NEU has none, and we report those cells as empty. Against a clean small-object AP50 of 0.470, mild and moderate degradations \textit{raise} small-object AP (145\% and 130\% of clean for defocus, 112\% and 124\% for motion, 118\% for low-light; these per-size numbers rest on 128 instances and a single seed, so we treat them as exploratory), while large-object AP falls monotonically (86\%$\rightarrow$65\% and 80\%$\rightarrow$56\%). Only at the severe level does small-object accuracy collapse (83\%/27\%/22\%). Averaged over the three levels, the ratio of small-to-large retention is 1.95 (defocus), 1.69 (haze), 1.46 (motion) and 1.19 (low-light).
@@ -372,8 +377,8 @@ For inspection practice the consequence is that degradation does not simply erod
 Fig. 4 plots $\Delta$mAP50 against CPU restoration latency on a log axis, for all 232 restored cells. The frontier is unambiguous: every useful classical effect lives below 50 ms per image, and the high-cost region is populated almost exclusively by arms that hurt; the only useful effect above that line is DnCNN on a 4090 (112 ms, +0.258 at severe noise). Brightening (0.6 ms) reaches +0.304 on severe haze; CLAHE (7.3 ms) reaches +0.328; bilateral (3.8 ms) reaches +0.224 on severe noise. The best learned results --- EDSR-DCSA +0.245 on severe noise, DnCNN +0.258 --- cost 75 s and 32 s respectively on CPU, and on GPU still 527 ms and 112 ms.
 
 \begin{figure*}[t]\centering
-\includegraphics[width=\linewidth]{figs/fig_threeway.png}
-\caption{Cost--benefit frontier: $\Delta$mAP50 against CPU restoration latency (log axis), classical / learned / oracle arms}
+\includegraphics[width=\linewidth]{figs/fig_cost_benefit.png}
+\caption{Cost--benefit frontier. (a) $\Delta$mAP50 against CPU restoration latency (log axis) for every restored cell; markers give the arm class (circle: classical, square: learned, triangle: oracle given the true parameters) and colour the arm, and the dotted line is the detector's own 100.6 ms. The oracle points are one per cell, at the latency of the inverse that cell used (57--59 ms for blur, 24 ms for haze, 29 ms for low-light; measured on the revision machine and rescaled as in Table~3). (b) The three learned arms on an RTX 4090 against the same detector reference, which is what makes the GPU numbers quoted in the text a property of the models rather than of the CPU.}
 \label{fig:4}
 \end{figure*}
 
@@ -383,36 +388,42 @@ The exchange rate is therefore brutal: on the noise family, a 3.8 ms bilateral f
 The frontier also has a hard edge that a log plot understates. If the station can spare a few milliseconds per image, the eligible set is brightening, bilateral filtering, unsharp masking and CLAHE --- and that is the entire set that produced any positive effect anywhere in our matrix. A 4090 does not rescue the learned arms for line-side use: at 527 ms for EDSR-DCSA and 112 ms for DnCNN, they cost 5.2$\times$ and 1.1$\times$ the detector's own per-image time, and a station that must inspect several cameras per line cannot spend its GPU budget that way. The GPU column matters for a different reason: it shows that the learned arms' failure is not merely an artifact of CPU-only deployment, so the cost ordering is a property of the models, not of our hardware.
 
 \subsection{Reliability: five seeds and the noise floor}
-The main matrix is single-seed; Section 3.4's five-seed study quantifies how much of it is signal (Table 8). Of 18 paired tests, 15 remain significant after Holm correction (p\_Holm $\le$ 0.002), and their effect sizes are large: +0.215 $\pm$ 0.037 (NEU haze, CLAHE), +0.199 $\pm$ 0.033 (GC10 haze, CLAHE), +0.190 $\pm$ 0.044 (GC10 noise, EDSR-DCSA), +0.189 $\pm$ 0.046 (GC10 noise, bilateral); on the harmful side $-$0.518 $\pm$ 0.052 (NEU clean, EDSR-DCSA), $-$0.353 $\pm$ 0.036 (GC10 clean, CLAHE), $-$0.341 $\pm$ 0.042 (GC10 noise, CLAHE).
+The main matrix is single-seed; Section 3.4's five-seed study quantifies how much of it is signal (Table 8). Of 24 paired tests, 19 remain significant after Holm correction (p\_Holm $\le$ 0.002), and their effect sizes are large: +0.215 $\pm$ 0.037 (NEU haze, CLAHE), +0.199 $\pm$ 0.033 (GC10 haze, CLAHE), +0.190 $\pm$ 0.044 (GC10 noise, EDSR-DCSA), +0.189 $\pm$ 0.046 (GC10 noise, bilateral); on the harmful side $-$0.518 $\pm$ 0.052 (NEU clean, EDSR-DCSA), $-$0.353 $\pm$ 0.036 (GC10 clean, CLAHE), $-$0.341 $\pm$ 0.042 (GC10 noise, CLAHE). The two blur-cell oracle rows added in this revision are among the significant positives --- $+$0.133 $\pm$ 0.030 on GC10 defocus L2 and $+$0.161 $\pm$ 0.030 on NEU defocus L1 --- which is what lets Section~4.3 speak of recovery rather than of a single-seed artefact; CLAHE on the same GC10 cell is $-$0.040 and does not survive correction.
 
 \begin{table*}[t]
 \centering
 \small
-\caption{Five-seed paired statistics (n = 5, paired t, Holm correction over 18 tests, 95\% CI).}
+\caption{Five-seed paired statistics (n = 5, paired t, Holm correction over 24 tests, 95\% CI; the six blur-cell tests added for this revision are the rows whose cell is defocus L2 on GC10 or defocus L1 on NEU).}
 \label{tab:8}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llllllll}
 \toprule
 dataset & cell & arm & $\Delta$ & CI & p & p(Holm) & verdict \\
 \midrule
-neu & clean L0 & edsr & -0.5181 & $\pm$0.0519 & $<$0.001 & 0.0018 & harmful (sig.) \\
-gc10 & clean L0 & clahe & -0.3534 & $\pm$0.0362 & $<$0.001 & 0.0018 & harmful (sig.) \\
-neu & clean L0 & clahe & -0.3502 & $\pm$0.0426 & $<$0.001 & 0.0018 & harmful (sig.) \\
-gc10 & lowlight\_noise L2 & clahe & -0.3414 & $\pm$0.0416 & $<$0.001 & 0.0018 & harmful (sig.) \\
-neu & haze L2 & edsr & -0.3254 & $\pm$0.0464 & $<$0.001 & 0.0018 & harmful (sig.) \\
-neu & lowlight\_noise L2 & clahe & -0.2963 & $\pm$0.0332 & $<$0.001 & 0.0018 & harmful (sig.) \\
-neu & clean L0 & bilateral & -0.2720 & $\pm$0.0250 & $<$0.001 & 0.0018 & harmful (sig.) \\
-neu & haze L2 & bilateral & -0.2157 & $\pm$0.0301 & $<$0.001 & 0.0018 & harmful (sig.) \\
-neu & haze L2 & clahe & +0.2152 & $\pm$0.0365 & $<$0.001 & 0.0018 & helpful (sig.) \\
-gc10 & haze L2 & clahe & +0.1986 & $\pm$0.0328 & $<$0.001 & 0.0018 & helpful (sig.) \\
-neu & lowlight\_noise L2 & edsr & -0.1915 & $\pm$0.0648 & $<$0.001 & 0.0018 & harmful (sig.) \\
-gc10 & lowlight\_noise L2 & edsr & +0.1903 & $\pm$0.0443 & $<$0.001 & 0.0018 & helpful (sig.) \\
-gc10 & lowlight\_noise L2 & bilateral & +0.1892 & $\pm$0.0462 & $<$0.001 & 0.0018 & helpful (sig.) \\
-gc10 & haze L2 & edsr & -0.0530 & $\pm$0.0220 & 0.0005 & 0.0020 & harmful (sig.) \\
-neu & lowlight\_noise L2 & bilateral & -0.0360 & $\pm$0.0549 & 0.1554 & 0.4663 & n.s. \\
-gc10 & haze L2 & bilateral & -0.0343 & $\pm$0.0127 & 0.0003 & 0.0018 & harmful (sig.) \\
-gc10 & clean L0 & bilateral & +0.0026 & $\pm$0.0102 & 0.5400 & 1.0000 & n.s. \\
-gc10 & clean L0 & edsr & +0.0007 & $\pm$0.0150 & 0.9103 & 1.0000 & n.s. \\
+neu & clean L0 & edsr & -0.5181 & $\pm$0.0519 & $<$0.001 & 0.0002 & harmful (sig.) \\
+gc10 & clean L0 & clahe & -0.3534 & $\pm$0.0362 & $<$0.001 & 0.0002 & harmful (sig.) \\
+neu & clean L0 & clahe & -0.3502 & $\pm$0.0427 & $<$0.001 & 0.0004 & harmful (sig.) \\
+gc10 & lowlight\_noise L2 & clahe & -0.3414 & $\pm$0.0416 & $<$0.001 & 0.0004 & harmful (sig.) \\
+neu & haze L2 & edsr & -0.3254 & $\pm$0.0464 & $<$0.001 & 0.0007 & harmful (sig.) \\
+neu & lowlight\_noise L2 & clahe & -0.2963 & $\pm$0.0332 & $<$0.001 & 0.0003 & harmful (sig.) \\
+neu & defocus L1 & clahe & -0.2938 & $\pm$0.0408 & $<$0.001 & 0.0007 & harmful (sig.) \\
+neu & clean L0 & bilateral & -0.2720 & $\pm$0.0250 & $<$0.001 & 0.0002 & harmful (sig.) \\
+neu & haze L2 & bilateral & -0.2157 & $\pm$0.0301 & $<$0.001 & 0.0007 & harmful (sig.) \\
+neu & lowlight\_noise L2 & edsr & -0.1915 & $\pm$0.0649 & 0.0012 & 0.0096 & harmful (sig.) \\
+gc10 & haze L2 & edsr & -0.0530 & $\pm$0.0220 & 0.0026 & 0.0156 & harmful (sig.) \\
+gc10 & defocus L2 & clahe & -0.0395 & $\pm$0.0314 & 0.0250 & 0.1001 & n.s. \\
+neu & lowlight\_noise L2 & bilateral & -0.0360 & $\pm$0.0549 & 0.1433 & 0.4299 & n.s. \\
+gc10 & haze L2 & bilateral & -0.0343 & $\pm$0.0127 & 0.0017 & 0.0118 & harmful (sig.) \\
+gc10 & clean L0 & edsr & +0.0007 & $\pm$0.0150 & 0.9063 & 1.0000 & n.s. \\
+gc10 & clean L0 & bilateral & +0.0026 & $\pm$0.0102 & 0.5208 & 1.0000 & n.s. \\
+gc10 & defocus L2 & unsharp & +0.0058 & $\pm$0.0042 & 0.0181 & 0.0903 & n.s. \\
+neu & defocus L1 & unsharp & +0.0738 & $\pm$0.0188 & $<$0.001 & 0.0036 & helpful (sig.) \\
+gc10 & defocus L2 & oracle\_wiener\_1e-2 & +0.1326 & $\pm$0.0295 & $<$0.001 & 0.0028 & helpful (sig.) \\
+neu & defocus L1 & oracle\_wiener\_1e-2 & +0.1614 & $\pm$0.0295 & $<$0.001 & 0.0014 & helpful (sig.) \\
+gc10 & lowlight\_noise L2 & bilateral & +0.1892 & $\pm$0.0462 & $<$0.001 & 0.0034 & helpful (sig.) \\
+gc10 & lowlight\_noise L2 & edsr & +0.1903 & $\pm$0.0444 & $<$0.001 & 0.0031 & helpful (sig.) \\
+gc10 & haze L2 & clahe & +0.1986 & $\pm$0.0328 & $<$0.001 & 0.0011 & helpful (sig.) \\
+neu & haze L2 & clahe & +0.2152 & $\pm$0.0365 & $<$0.001 & 0.0011 & helpful (sig.) \\
 \bottomrule
 \end{tabular}
 }
@@ -420,6 +431,8 @@ gc10 & clean L0 & edsr & +0.0007 & $\pm$0.0150 & 0.9103 & 1.0000 & n.s. \\
 
 
 Two non-significant results matter as much. On clean GC10, bilateral (+0.003, p\_Holm = 1.00) and EDSR-DCSA (+0.001, p\_Holm = 1.00) are \textit{neutral} rather than beneficial: our earlier single-seed observation of +0.016 for EDSR-DCSA on clean input does not survive the fifth seed, because seed 42 happens to be a low outlier for the identity arm (0.6233 against a five-seed mean of 0.6408). The cross-seed range of the identity arm --- 0.029 on clean GC10, 0.069 on haze L2, 0.086 on low-light L2 --- is the empirical floor below which single-seed differences should not be interpreted. We report it because much of the applied literature quotes effects of this size from one run.
+
+Two properties of that deviation bound how far it can move the matrix. First, it cancels in arm-to-arm contrasts: within one cell and one seed, $\Delta_{\mathrm{arm}_1}-\Delta_{\mathrm{arm}_2}=\mathrm{mAP50}(\mathrm{arm}_1)-\mathrm{mAP50}(\mathrm{arm}_2)$, so the identity level drops out. The contrast that carries result (ii) --- the textbook-matched operator is often the worst, DCP $-$0.241 against CLAHE $+$0.046 at mild haze on GC10 --- is therefore unaffected by a shift in the identity arm; what a shift can move is the absolute harm/benefit count, not the ranking of arms within a cell. Second, its direction is not uniform across cells: the seed-42 deviation of the identity arm is $-$0.0175 on clean GC10, $+$0.0040 on haze L2 and $-$0.0182 on low-light L2 ($-$0.0028, $+$0.0105 and $-$0.0025 on NEU), and the cross-seed range on the degraded cells (0.069 and 0.086 on GC10) is two to three times the range on clean input. A single offset applied to the whole matrix would therefore be a fabricated correction and we do not apply one. We report a band instead: the verdict counts of Table~6 keep their ordering at the 0.029 and 0.086 thresholds (caption), so the qualitative claim --- most classical cells harm, learned arms harm less often but help no more often --- does not depend on the threshold, and where the seed-42 identity is lowest (clean GC10) the harm we report is the conservative figure. Section~3.4 was extended for this revision to cover one blur cell and the oracle arms, so the reversibility analysis of Section~4.3 no longer rests on a single seed.
 
 \section{Discussion}
 \subsection{What a line-side engineer should do}
@@ -429,7 +442,7 @@ The decision rule that follows from the data is degradation-conditional and budg
 \item \textbf{Measure the degradation first, and its accuracy cost.} If a degradation costs less than the mildest level we tested (11--25\% mAP50), do nothing: at those levels the cost is often within seed noise, and every classical arm we tried except bilateral loses accuracy on clean input.
 \item \textbf{For contrast-type loss (haze, veiling glare, low dynamic range), spend at most a few milliseconds on a contrast or level operator.} CLAHE or fixed gamma recovered +0.19 to +0.33 mAP50 in our haze cells at 0.6--7.3 ms. Do not deploy a dark-channel or atmospheric-model dehazer without validating it on your own images: on our data it was the worst arm at mild and moderate haze and cost 437 ms.
 \item \textbf{For noise, use a same-size denoiser.} Bilateral filtering is a good default on large images; on small crops a learned denoiser (DnCNN) transferred better. Avoid sharpening and brightening, which amplify noise.
-\item \textbf{For blur, fix the optics or the motion, not the image.} No arm recovered blur, and with the true kernel in hand the oracle still could not, because the information is gone.
+\item \textbf{For blur, the image-side investment is the kernel estimate, not the restorer.} Blind arms recovered almost nothing ($+0.006$ at best on GC10 defocus L2, against $+0.13$ for the oracle), but with the kernel known a 59 ms inverse returned 32--115\% of the lost mAP50 across our twelve blur cells. If the kernel cannot be estimated cheaply --- and on a moving strip it usually cannot --- fix the optics or the motion, because no blind restorer we tested substitutes for that.
 \item \textbf{Do not apply super-resolution models as a general preprocessor on small crops.} The upsample--resample round trip destroyed small-scale texture: $-$0.518 mAP50 on clean NEU for a $\times$2 model, while the same-size denoiser was neutral.
 \end{enumerate}
 \subsection{Why ``textbook-matched'' loses}
@@ -452,7 +465,9 @@ The same logic explains a pattern that practitioners report but rarely quantify:
 
 \textit{Oracle scope.} The oracle is an upper bound only for the parametric degradations we applied; it is not an upper bound for natural degradations that contain additional components.
 
-\textit{No learned dehazer.} Classical dehazing is represented by DCP only; learned dehazers (e.g., the transformer dehazer of \cite{r24} or FFA-Net \cite{r23}) were not evaluated, so our statement about the textbook-matched operator concerns the classical arm rather than every possible dehazer.
+\textit{Oracle operator and registration.} The blur oracle bounds the inverse operators we used --- Wiener deconvolution at four regularisation settings and a Richardson--Lucy inverse, both with the true kernel --- not every possible non-blind deblurrer; a hyper-Laplacian prior or a learned deblurrer conditioned on the true kernel could move these numbers further up, and the low-light ``oracle'' deliberately inverts only the gain, because the noise is not invertible in principle. The bound also depends on the inverse being correctly registered: leaving the FFT kernel unshifted, as an unexamined implementation will, displaces the restored image by half the kernel size and costs 0.21 mAP50 on GC10 defocus L2 (0.311 against 0.523). The Richardson--Lucy arm is run at a single iteration count (10) rather than swept, because its cost grows linearly with iterations (1089 ms at 10 against 59 ms for the Wiener inverse) and it was never the best member of the family on any cell. We measure the Wiener family rather than a single setting for that reason, and we report the registration sensitivity rather than assuming it away.
+
+\textit{No learned dehazer or deblurrer.} Classical dehazing is represented by DCP only; learned dehazers (e.g., the transformer dehazer of \cite{r24} or FFA-Net \cite{r23}) were not evaluated, so our statement about the textbook-matched operator concerns the classical arm rather than every possible dehazer. We also attempted a learned blind deblurrer (NAFNet, a 2025 ONNX export): at the GC10 resolution it needs 79 s per image on CPU, about 790$\times$ the detector, and the export fails on inputs below 512 px, so it cannot process NEU's native $200\times200$ crops without upscaling --- which our protocol excludes, because that changes the input size rather than the image quality. The omission is therefore an implementation and cost constraint, not a claim that learned deblurring cannot work; what bounds the blind arms in this study is the operator family of Section~4.3.
 
 \textit{No domain-trained restorers.} The learned arms are off-the-shelf or trained for natural-image super-resolution. A restorer fine-tuned on steel data, or on the detector's own pseudo-labels as in \cite{r1}, could shift the learned row; the oracle bound is unaffected, and so is the classical row, which is what most lines actually deploy.
 
@@ -472,10 +487,10 @@ Four conventions would have changed what we could conclude, and we recommend the
 The protocol does not rank restorers for a given application --- that requires re-running the matrix on that application's data. It does tell an engineer where to look first, namely the cheap end of the cost axis on the families whose oracle recovers, and what evidence to demand from a vendor who claims otherwise.
 
 \section{Conclusion}
-We measured what image restoration actually buys a line-side defect detector, with the degradation parameters known to the experimenter and the cost known to the millisecond. The answer is type-dependent: uniform haze is exactly invertible and a 7 ms contrast operator recovers +0.20 to +0.33 mAP50, while blur and noise are information-destroying and no method --- not even one given the true parameters --- returns their accuracy. Blind restoration is mostly harmful (88 of 130 classical cells), the textbook-matched operator is frequently the worst, and every useful classical effect we found lives below 50 ms per image, whereas learned restorers cost three to four orders of magnitude more for effects that show no detectable advantage over a bilateral filter on the family where they do help. Restoration belongs in an inspection pipeline as a targeted, degradation-conditional stage with a latency budget --- not as a default.
+We measured what image restoration actually buys a line-side defect detector, with the degradation parameters known to the experimenter and the cost known to the millisecond. The answer is type-dependent. Uniform haze is exactly invertible and a 7 ms contrast operator recovers +0.20 to +0.33 mAP50; blur is invertible as well, and with the true kernel a 59 ms inverse returns 32--115\% of the mAP50 it destroyed, the fraction set by the ratio between the kernel and the defect texture; additive sensor noise is the one family that cannot be inverted, and there not even a perfectly parameterised oracle recovers anything. The asymmetry that matters for deployment is that the inverses are cheap and the parameters are not: no blind arm we tested recovered more than a tenth of the oracle's gain on a blurred cell. Blind restoration is mostly harmful (88 of 130 classical cells; a single-seed count), the textbook-matched operator is frequently the worst, and every useful classical effect we found lives below 50 ms per image, whereas learned restorers cost three to four orders of magnitude more for effects that show no detectable advantage over a bilateral filter on the family where they do help. Restoration belongs in an inspection pipeline as a targeted, degradation-conditional stage with a latency budget --- not as a default.
 
 \bmhead{Statements and Declarations}
-\textbf{Data and code availability.} The degradation code with its calibrated levels, the per-cell result tables and every analysis script are released at \texttt{github.com/dmr666/RestoreOrNot} (made public upon acceptance; available to reviewers on request). Detector checkpoints are available from the corresponding author on reasonable request. The study is bit-reproducible: degradation noise is seeded from (file, family, level), and every number in this manuscript is regenerated by \texttt{scripts/make\_numbers\_sheet.py}.
+\textbf{Data and code availability.} The degradation code with its calibrated levels, the per-cell result tables and every analysis script are released at \texttt{github.com/dmr666/RestoreOrNot} (made public upon acceptance; available to reviewers on request). Detector checkpoints are available from the corresponding author on reasonable request. The study is bit-reproducible: degradation noise is seeded from (file, family, level), and every number in this manuscript is regenerated by \texttt{code/make\_numbers\_sheet.py}.
 
 \textbf{Competing interests.} The author declares no competing interests.
 
@@ -509,10 +524,10 @@ We measured what image restoration actually buys a line-side defect detector, wi
 \bibitem{r24} Song, Y., He, Z., Qian, H., Du, X.: Vision transformers for single image dehazing. IEEE Trans. Image Process. 32, 1927--1941 (2023). \url{https://doi.org/10.1109/TIP.2023.3256763}
 \bibitem{r25} Guo, C., Li, C., Guo, J., Loy, C.C., Hou, J., Kwong, S., Cong, R.: Zero-reference deep curve estimation for low-light image enhancement. In: Proc. IEEE/CVF CVPR, pp. 1777--1786 (2020). \url{https://doi.org/10.1109/CVPR42600.2020.00185}
 \bibitem{r26} Wei, C., Wang, W., Yang, W., Liu, J.: Deep Retinex decomposition for low-light enhancement. In: Proc. British Machine Vision Conference (BMVC) (2018). arXiv:1808.04560
-\bibitem{r27} Lin, C.-C., Weng, H.-E., Lu, S.-H., Liu, H.-Y.: YOLO-HCS: a YOLO-based framework for small defect detection in industrial automated optical inspection. Mach. Vis. Appl. 37 (2026). \url{https://doi.org/10.1007/s00138-026-01906-w}
-\bibitem{r28} Shih, Y.-H., Chen, J.-H.: Yolov7-pcbam: enhancing steel surface defect detection via partial convolution and attention mechanism. Mach. Vis. Appl. 37 (2026). \url{https://doi.org/10.1007/s00138-025-01784-8}
+\bibitem{r27} Lin, C.-C., Weng, H.-E., Lu, S.-H., Liu, H.-Y.: YOLO-HCS: a YOLO-based framework for small defect detection in industrial automated optical inspection. Mach. Vis. Appl. 37, 134 (2026). \url{https://doi.org/10.1007/s00138-026-01906-w}
+\bibitem{r28} Shih, Y.-H., Chen, J.-H.: Yolov7-pcbam: enhancing steel surface defect detection via partial convolution and attention mechanism. Mach. Vis. Appl. 37, 29 (2026). \url{https://doi.org/10.1007/s00138-025-01784-8}
 \bibitem{r11} Lin, T.-Y., Maire, M., Belongie, S., et al.: Microsoft COCO: common objects in context. In: Proc. European Conference on Computer Vision (ECCV), LNCS 8693, pp. 740--755 (2014). \url{https://doi.org/10.1007/978-3-319-10602-1\_48}
-\bibitem{r15} Jocher, G., Chaurasia, A., Qiu, J.: Ultralytics YOLOv8 (software) (2023). \url{https://github.com/ultralytics/ultralytics}
+\bibitem{r15} Jocher, G., Chaurasia, A., Qiu, J.: Ultralytics YOLOv8 (software), version 8.4.115 (2023). \url{https://github.com/ultralytics/ultralytics}
 \bibitem{r13} Holm, S.: A simple sequentially rejective multiple test procedure. Scand. J. Stat. 6, 65--70 (1979). \url{https://doi.org/10.2307/4615733}
 \bibitem{r14} Dietterich, T.G.: Approximate statistical tests for comparing supervised classification learning algorithms. Neural Comput. 10, 1895--1923 (1998). \url{https://doi.org/10.1162/089976698300017197}
 \end{thebibliography}

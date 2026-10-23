@@ -1,0 +1,12 @@
+arm,device,n_images,n_sessions,cell,ms_median,ms_min,ms_max,sessions
+identity,local-cpu,20,3,clean:0,0.0,0.0,0.0,0.000;0.000;0.000
+brighten,local-cpu,20,3,clean:0,1.352,1.328,1.411,1.328;1.411;1.352
+bilateral,local-cpu,20,3,clean:0,6.279,5.798,6.488,5.798;6.279;6.488
+unsharp,local-cpu,20,3,clean:0,4.785,4.684,5.26,4.684;5.260;4.785
+clahe,local-cpu,20,3,clean:0,12.31,12.087,12.456,12.456;12.087;12.310
+dehaze_dcp,local-cpu,20,3,clean:0,211.53,211.289,212.154,212.154;211.530;211.289
+oracle_deblur_fix,local-cpu,20,3,defocus:2,96.312,95.873,98.236,98.236;96.312;95.873
+oracle_wiener_1e-2,local-cpu,20,3,defocus:2,98.18,96.37,98.74,98.740;96.370;98.180
+oracle_rl_10,local-cpu,20,3,defocus:2,1826.052,1573.476,1925.977,1573.476;1826.052;1925.977
+oracle_haze,local-cpu,20,3,haze:2,40.793,40.495,41.005,40.793;40.495;41.005
+oracle_brighten,local-cpu,20,3,lowlight_noise:2,48.192,48.009,49.247,48.192;49.247;48.009
