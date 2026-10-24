@@ -143,3 +143,18 @@ Code: MIT (see `LICENSE`). Result tables and figures: CC BY 4.0. Manuscript: © 
   note   = {Manuscript under review}
 }
 ```
+
+## 8. Second-detector check (revision branch `revision/sdet`)
+
+`code/analyze_sdet.py` compares a reduced matrix run with **YOLOv8s** (FP32 ONNX, seed 42,
+identical protocol) against the main matrix (YOLOv8n) cell by cell, and prints the verdict
+agreement, the blur recovery rates for both detectors, and writes `results/tables/sdet_table.md`
+and `sdet_table.tex`. Inputs: `results/raw/results_rd_sdet.csv` and `results_rd_sdet_oracle.csv`.
+
+Headline: 36 of 40 arm-to-cell verdicts agree between the two detectors; **all 17 contrasts
+whose effect exceeds the cross-seed noise floor (0.086 mAP50) keep their verdict**, and every
+disagreement is below that floor. The registered inverse recovers 73/64/100/92% of the lost
+mAP50 (GC10 defocus, GC10 motion, NEU defocus, NEU motion) against 73/69/97/87% for YOLOv8n.
+
+To extend the check to five training seeds (models for seeds 7/13/99/2024 ship in the companion
+study): `bash code/run_sdet_5seed.sh` then `python code/analyze_sdet_5seed.py`.
