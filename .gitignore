@@ -24,3 +24,7 @@ weights_pretrained/
 *.tar.gz
 *.bak
 *.bak_*
+
+# generated at run time
+results/tables/sdet_5seed_table.md
+results/raw/_sdet_5seed.log
