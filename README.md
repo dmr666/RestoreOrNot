@@ -74,7 +74,8 @@ Key result files:
 
 | File | Contents |
 |---|---|
-| `results/raw/results_rd_final.csv` | 180-cell final grid (classic + oracle arms) |
+| `results/raw/results_rd_final.csv` | 180-cell grid (classic + the three original oracle arms). **Its blur-oracle rows use the unregistered kernel** (`oracle_deblur`, the variant the paper reports as a registration error, 0.3108 on GC10 defocus L2); for the oracle numbers in Tables 6 and 7 use `results_rd_ext.csv`. |
+| `results/raw/results_rd_ext.csv` | Registered-inverse oracle sweep: `oracle_deblur_fix`, `oracle_wiener_{1e-1,1e-2,1e-4}`, `oracle_rl_10/30`, plus their paired identity/CLAHE rows. **This file carries the oracle values reported in the paper** (gc10 defocus L2 = 0.5746 with `oracle_wiener_1e-2`). |
 | `results/raw/results_learned_server.csv` | 78-cell learned-arm grid (EDSR / Real-ESRGAN / DnCNN) |
 | `results/raw/results_multiseed.csv` | 4 extra training seeds × 6 cells × 4 arms |
 | `results/raw/calibration.csv` | degradation-level calibration sweep |
@@ -107,7 +108,7 @@ Typical order:
 ```bash
 python code/calibrate_levels.py        # fit L1/L2/L3 per dataset by mAP drop
 python code/select_levels.py           # freeze the calibrated level table
-python code/eval_arms.py               # classic + oracle grid  -> results_rd_final.csv
+python code/eval_arms.py --preset final   # classic + registered-inverse oracle -> results_rd_final.csv
 python code/learned_arms.py --weights <dir>   # learned arms (GPU strongly advised)
 python code/make_stats.py              # paired tests + Holm -> stats_multiseed.md
 python code/make_numbers_sheet.py      # authoritative number table

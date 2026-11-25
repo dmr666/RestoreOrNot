@@ -81,7 +81,12 @@ DEGRADATIONS = [
 
 # 复原臂:phase-1 经典(零依赖,z 秒级);oracle 臂用"已知退化参数"做匹配反演(受控研究里合法)
 ARMS = ["identity", "unsharp", "clahe", "bilateral", "dehaze_dcp", "brighten"]
-ORACLE_ARMS = ["oracle_deblur", "oracle_haze", "oracle_brighten"]
+# oracle 臂:oracle_deblur 是**未配准**的原始实现(仅用于配准敏感性对照),
+# oracle_deblur_fix / oracle_wiener_* / oracle_rl_* 才是配准正确的反卷积族。
+ORACLE_ARMS = ["oracle_deblur", "oracle_deblur_fix", "oracle_wiener_1e-1",
+               "oracle_wiener_1e-2", "oracle_wiener_1e-4",
+               "oracle_rl_10", "oracle_rl_30",
+               "oracle_haze", "oracle_brighten"]
 
 # 每族最匹配的经典臂(用于"匹配 vs 错配"对照,不手抄到论文里,由脚本标注)
 MATCHED_ARM = {

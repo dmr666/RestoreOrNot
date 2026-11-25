@@ -267,9 +267,13 @@ def eval_cell(dataset: str, scale: str, seed: int, family: str, level: int,
 # ---------------------------------------------------------------- 预设
 # 每族只跑"有定义"的 oracle 臂(oracle_deblur 仅对 blur 族、oracle_haze 仅对 haze、
 # oracle_brighten 仅对 lowlight 有定义;对其它族它们是恒等变换,跑了只是重复 identity 行)
+# 2026-11: blur 族的 oracle 改为**配准正确**的 Wiener 臂(oracle_wiener_1e-2),
+# 这是论文 Table 6/7 报告的那一臂。旧臂 "oracle_deblur" 把核放在数组左上角做 FFT
+# (未移到频谱原点),反演输出整体位移半个核长——它的数字(如 gc10 defocus L2 = 0.3108)
+# 只是论文里"配准敏感性"的对照,不再是正式结果;需要复现该对照时显式传 --arms。
 FAM_EXTRA_ARM = {
-    "defocus": "oracle_deblur",
-    "motion": "oracle_deblur",
+    "defocus": "oracle_wiener_1e-2",
+    "motion": "oracle_wiener_1e-2",
     "haze": "oracle_haze",
     "lowlight_noise": "oracle_brighten",
 }
