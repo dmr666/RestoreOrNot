@@ -1,16 +1,20 @@
-# RestoreOrNot — What does image restoration actually buy a line-side detector?
+# RestoreOrNot — cost-aware restoration selection for line-side defect detection
 
-Evaluation code and result tables for the study:
+Code and result tables for the study:
 
-> **What Does Image Restoration Actually Buy a Line-Side Defect Detector? A
-> Degradation-Parameterized Cost–Benefit Study with an Oracle Upper Bound**
+> **Cost-Aware Restoration Selection for Line-Side Defect Detection: A Reproducible
+> Degradation-Parameterized Measurement Protocol and Decision Rule**
 > Lihua Dai (Zhongke Shurong Technology (Zhengzhou) Co., Ltd.) — submitted to
-> *Machine Vision and Applications*, 2026.
+> *Pattern Analysis and Applications*, 2026.
 
-The question is deliberately practical, not architectural: on a production inspection line,
-a restoration/enhancement stage is often inserted in front of the detector. We measure **how
-much accuracy it buys back, how many milliseconds it costs, and when doing nothing is the
-better engineering decision**.
+The paper delivers two artifacts, and this repository ships both: a **measurement protocol**
+(same-size degradations, severity levels calibrated by their measured mAP50 cost rather than by
+pixel parameters, every arm at the detector's own input resolution, same-machine latency, five
+seeds) and the **decision rule** that the protocol's matrix implies — measure the degradation's
+accuracy cost first, cap the cheap classical operators at a few milliseconds, budget for the
+parameter estimate rather than for the restorer on blur, and never apply a super-resolution model
+to small crops. Every number below is produced by `code/` from `results/raw/`; nothing is
+hand-typed.
 
 ---
 
@@ -136,10 +140,10 @@ Code: MIT (see `LICENSE`). Result tables and figures: CC BY 4.0. Manuscript: © 
 
 ```bibtex
 @article{dai2026restoreornot,
-  title  = {What Does Image Restoration Actually Buy a Line-Side Defect Detector? A
-            Degradation-Parameterized Cost--Benefit Study with an Oracle Upper Bound},
+  title  = {Cost-Aware Restoration Selection for Line-Side Defect Detection: A
+            Reproducible Degradation-Parameterized Measurement Protocol and Decision Rule},
   author = {Dai, Lihua},
   year   = {2026},
-  note   = {Manuscript under review}
+  note   = {Manuscript under review at Pattern Analysis and Applications}
 }
 ```
