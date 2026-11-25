@@ -1,6 +1,6 @@
 tests: 24   significant after Holm: 19
 
-# 扩展多种子配对统计(26 个检验,n=5,Holm) 
+# 扩展多种子配对统计(24 个检验,n=5,Holm):每格只做「臂 vs identity」的配对对比,8 格 × 3 臂 = 24 
 
 | dataset | cell | arm | Δ | ± 95% CI | p | p(Holm) | verdict |
 |---|---|---|---|---|---|---|---|
