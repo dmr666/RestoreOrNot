@@ -4,7 +4,9 @@
 Columns: clean | defocus L2 | motion L2 | low-light+noise L2 | haze L2 |
          blind DCP on haze L2 | oracle inverse (registered Wiener, true kernel, defocus L2)
 
-Rows: one GC10 image, one NEU image. Grayscale-safe layout, 300 dpi.
+Rows: one GC10 image (320-px crop around its annotated defects) and one NEU image
+(200-px full frame, upscaled for print). Levels are calibrated per dataset, so L2 is not
+the same pixel operation in the two rows. Grayscale-safe layout, 300 dpi.
 """
 from __future__ import annotations
 
@@ -23,6 +25,8 @@ import degrade as DG             # noqa: E402
 import restore as RS             # noqa: E402
 
 OUT = LC.OUT / "contact_sheet_degradations.png"
+CROP = 320        # GC10 window, centred on the annotation centroid (was 640: panels too small)
+NEU_UP = 1.6      # NEU is only 200x200; upscale so both rows read at the same size
 
 
 def pick(dataset: str):
@@ -39,15 +43,15 @@ def pick(dataset: str):
     H, W = bgr.shape[:2]
     if max(H, W) <= 400:                      # NEU: full frame
         return bgr, None
-    # GC10: crop a 640x640 window around the centroid of the annotations
     xs, ys = [], []
     for line in open(best_lbl, encoding="utf-8"):
         parts = line.split()
         if len(parts) >= 5:
             xs.append(float(parts[1]) * W); ys.append(float(parts[2]) * H)
     cx, cy = (float(np.mean(xs)), float(np.mean(ys))) if xs else (W / 2, H / 2)
-    x0 = int(min(max(cx - 320, 0), W - 640)); y0 = int(min(max(cy - 320, 0), H - 640))
-    return bgr, (x0, y0, x0 + 640, y0 + 640)
+    h = CROP // 2
+    x0 = int(min(max(cx - h, 0), W - CROP)); y0 = int(min(max(cy - h, 0), H - CROP))
+    return bgr, (x0, y0, x0 + CROP, y0 + CROP)
 
 
 def crop(img, box):
@@ -67,14 +71,17 @@ def panels(dataset: str):
     out.append(crop(RS.restore(DG.degrade(bgr.copy(), "defocus", 2, name="sheet",
                                          dataset=dataset), "oracle_wiener_1e-2",
                                "defocus", 2, dataset), box))
-    return [cv2.cvtColor(x, cv2.COLOR_BGR2RGB) for x in out]
+    out = [cv2.cvtColor(x, cv2.COLOR_BGR2RGB) for x in out]
+    if box is None and NEU_UP != 1.0:
+        out = [cv2.resize(x, None, fx=NEU_UP, fy=NEU_UP, interpolation=cv2.INTER_CUBIC) for x in out]
+    return out
 
 
 def main() -> None:
     gc10 = panels("gc10")
     neu = panels("neu")
 
-    fig, axes = plt.subplots(2, 7, figsize=(7.2, 2.15), dpi=300)
+    fig, axes = plt.subplots(2, 7, figsize=(7.2, 2.35), dpi=300)
     for row, imgs in enumerate((gc10, neu)):
         for col, im in enumerate(imgs):
             ax = axes[row, col]
@@ -85,6 +92,8 @@ def main() -> None:
     for col, t in enumerate(["clean", "defocus L2", "motion L2", "low-light\n+noise L2",
                              "haze L2", "blind DCP\n(haze L2)", "oracle inverse\n(defocus L2)"]):
         axes[0, col].set_title(t, fontsize=6.2, pad=2)
+    axes[0, 0].set_ylabel(f"GC10 ({CROP} px crop)", fontsize=6)
+    axes[1, 0].set_ylabel("NEU (200 px frame)", fontsize=6)
     fig.tight_layout(pad=0.2)
     fig.savefig(OUT, bbox_inches="tight")
     plt.close(fig)
