@@ -145,6 +145,6 @@ Code: MIT (see `LICENSE`). Result tables and figures: CC BY 4.0. Manuscript: © 
             Reproducible Degradation-Parameterized Measurement Protocol and Decision Rule},
   author = {Dai, Lihua},
   year   = {2026},
-  note   = {Manuscript under review at Pattern Analysis and Applications}
+  note   = {Manuscript (2026); code, result tables and figures released here}
 }
 ```
