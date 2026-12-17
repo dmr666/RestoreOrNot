@@ -4,8 +4,7 @@ Code and result tables for the study:
 
 > **Cost-Aware Restoration Selection for Line-Side Defect Detection: A Reproducible
 > Degradation-Parameterized Measurement Protocol and Decision Rule**
-> Lihua Dai (Zhongke Shurong Technology (Zhengzhou) Co., Ltd.) — submitted to
-> *Pattern Analysis and Applications*, 2026.
+> Lihua Dai (Zhongke Shurong Technology (Zhengzhou) Co., Ltd.)
 
 The paper delivers two artifacts, and this repository ships both: a **measurement protocol**
 (same-size degradations, severity levels calibrated by their measured mAP50 cost rather than by
