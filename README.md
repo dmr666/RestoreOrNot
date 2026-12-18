@@ -2,8 +2,8 @@
 
 Code and result tables for the study:
 
-> **Cost-Aware Restoration Selection for Line-Side Defect Detection: A Reproducible
-> Degradation-Parameterized Measurement Protocol and Decision Rule**
+> **A Blind Degradation Estimator and Cost-Aware Selection Rule for
+> Restoration-Before-Detection in Line-Side Defect Inspection**
 > Lihua Dai (Zhongke Shurong Technology (Zhengzhou) Co., Ltd.)
 
 The paper delivers two artifacts, and this repository ships both: a **measurement protocol**
@@ -14,6 +14,24 @@ accuracy cost first, cap the cheap classical operators at a few milliseconds, bu
 parameter estimate rather than for the restorer on blur, and never apply a super-resolution model
 to small crops. Every number below is produced by `code/` from `results/raw/`; nothing is
 hand-typed.
+
+### v2 addition — blind degradation estimator and gating
+
+Version 2 adds a **blind degradation estimator** (`code/v2_blind/`): a 2.0M-parameter CNN that
+predicts the degradation family (clean / defocus / motion / low-light+noise / haze) and its
+continuous parameters from one image crop, with a linear calibration layer fitted on synthetic
+training crops, and a **gate** that applies the registered inverse only where it can help and
+abstains on noise-like input. Results (`results/v2/`):
+
+- family accuracy over the 6,591 validation images of the 26-cell grid: **0.757** overall;
+  0.97–0.99 (haze), 1.00 (low-light+noise), 0.997–1.00 (GC10 motion), 0.91–0.96 (NEU defocus L1–L2),
+  and 0 on GC10 defocus (all classified as motion — rolling-strip texture confounds the two blur families);
+- gated arm vs the oracle bound (single seed, 26 cells): recovers **96.4%** (83.3–109.4%) on haze,
+  **72.3%** (35.1–105.0%) on motion, **72–95%** on NEU defocus; the gate abstains on low-light+noise;
+  GC10 defocus is the failure case (−0.033±0.018 mAP50 at L2, five-seed paired check);
+- estimator latency: 10.3 ms (GC10) / 7.9 ms (NEU) on the server CPU, 1.5 / 1.2 ms on GPU.
+
+See `results/v2/README.md` for the files and `paper/main.pdf` (v2) for the manuscript.
 
 ---
 
