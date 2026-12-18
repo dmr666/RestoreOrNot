@@ -21,57 +21,21 @@ import torch.nn as nn
 
 import v2_common as V
 from est_model import DegEstimator, count_params
-from est_data import make_loader, SynthDegDataset
-
-
-def make_val_sets(n=400, in_ch=5):
-    dg = SynthDegDataset("gc10", V.CLEAN["gc10"] / "train" / "images", n, seed=4242,
-                         in_ch=in_ch, rot_aug=False)
-    dn = SynthDegDataset("neu", V.CLEAN["neu"] / "train" / "images", n, seed=4243,
-                         in_ch=in_ch, rot_aug=False)
-    dg.epoch = 999
-    dn.epoch = 999
-    return dg, dn
-
-
-@torch.no_grad()
-def eval_fixed(model, ds_list, device, batch=64):
-    model.eval()
-    ce = nn.CrossEntropyLoss(reduction="sum")
-    tot_n = tot_ce = tot_l1_num = tot_l1_den = tot_correct = 0
-    for ds in ds_list:
-        items = [ds[i] for i in range(len(ds))]
-        for i0 in range(0, len(items), batch):
-            part = items[i0:i0 + batch]
-            x = torch.stack([p[0] for p in part]).to(device)
-            yc = torch.tensor([int(p[1]) for p in part]).to(device)
-            yr = torch.stack([p[2] for p in part]).to(device)
-            m = torch.stack([p[3] for p in part]).to(device)
-            logits, reg = model(x)
-            tot_ce += float(ce(logits, yc))
-            tot_l1_num += float((torch.abs(reg - yr) * m).sum())
-            tot_l1_den += float(m.sum())
-            tot_correct += int((logits.argmax(1) == yc).sum())
-            tot_n += len(part)
-    model.train()
-    return {"acc": tot_correct / max(tot_n, 1), "ce": tot_ce / max(tot_n, 1),
-            "l1": tot_l1_num / max(tot_l1_den, 1.0), "n": tot_n}
+from est_data import make_loader
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--epochs", type=int, default=20)
-    ap.add_argument("--steps-per-epoch", type=int, default=1200)
+    ap.add_argument("--epochs", type=int, default=10)
+    ap.add_argument("--steps-per-epoch", type=int, default=1000)
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--width", type=int, default=24)
     ap.add_argument("--reg-weight", type=float, default=4.0)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--in-ch", dest="in_ch", type=int, default=5)
-    ap.add_argument("--val-n", type=int, default=400)
-    ap.add_argument("--out", type=str, default=str(V.EST / "est_v2.pt"))
-    ap.add_argument("--log", type=str, default=str(V.LOGS / "est_train_v2.log"))
+    ap.add_argument("--out", type=str, default=str(V.EST / "est_v1.pt"))
+    ap.add_argument("--log", type=str, default=str(V.LOGS / "est_train.log"))
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)
@@ -81,13 +45,13 @@ def main():
     steps_each = max(1, args.steps_per_epoch // 2)
     n_each = steps_each * args.batch
     d_g, ld_g = make_loader("gc10", V.CLEAN["gc10"] / "train" / "images", n_each,
-                            args.batch, args.workers, seed=1, in_ch=args.in_ch)
+                            args.batch, args.workers, seed=1)
     d_n, ld_n = make_loader("neu", V.CLEAN["neu"] / "train" / "images", n_each,
-                            args.batch, args.workers, seed=2, in_ch=args.in_ch)
+                            args.batch, args.workers, seed=2)
     print(f"[train] gc10 imgs={len(d_g.files)}  neu imgs={len(d_n.files)}  "
-          f"steps/epoch={steps_each * 2}  batch={args.batch} valid={args.val_n}x2", flush=True)
+          f"steps/epoch={steps_each * 2}  batch={args.batch}", flush=True)
 
-    model = DegEstimator(width=args.width, cin=args.in_ch).to(device)
+    model = DegEstimator(width=args.width).to(device)
     print(f"[train] params={count_params(model):,}", flush=True)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs)
@@ -95,8 +59,7 @@ def main():
 
     logf = open(args.log, "a", encoding="utf-8")
     t0 = time.time()
-    vds = make_val_sets(args.val_n, args.in_ch)
-    best_score = -1e9
+    best = None
     for ep in range(args.epochs):
         d_g.set_epoch(ep)
         d_n.set_epoch(ep)
@@ -114,7 +77,6 @@ def main():
             loss = loss_ce + args.reg_weight * l1
             opt.zero_grad(set_to_none=True)
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
             opt.step()
 
             bs = x.size(0)
@@ -123,7 +85,7 @@ def main():
             run_l1 += float(l1.item()) * bs
             run_acc += float((logits.argmax(1) == ycls).float().sum().item())
             n_seen += bs
-            if (step + 1) % 200 == 0 or step == steps_each * 2 - 1:
+            if (step + 1) % 100 == 0 or step == steps_each * 2 - 1:
                 el = time.time() - t0
                 msg = (f"[ep {ep + 1}/{args.epochs} step {step + 1}/{steps_each * 2}] "
                        f"loss={run_loss / n_seen:.4f} ce={run_ce / n_seen:.4f} "
@@ -133,25 +95,16 @@ def main():
                 logf.write(msg + "\n")
                 logf.flush()
         sched.step()
-        vm = eval_fixed(model, vds, device)
-        score = vm["acc"] - 0.5 * vm["l1"]
-        msg = (f"[ep {ep + 1}/{args.epochs} VAL] acc={vm['acc']:.3f} ce={vm['ce']:.4f} "
-               f"l1={vm['l1']:.4f} score={score:.3f} t={time.time() - t0:.0f}s")
-        print(msg, flush=True)
-        logf.write(msg + "\n")
-        logf.flush()
-        if score > best_score:
-            best_score = score
-            ckpt = {"state_dict": {k: v.detach().cpu().clone() for k, v in model.state_dict().items()},
-                    "width": args.width, "n_cls": 5, "n_reg": 5, "in_ch": args.in_ch,
-                    "epoch": ep + 1, "val": vm, "args": vars(args)}
-            torch.save(ckpt, args.out)
-            print(f"[train] saved best -> {args.out} (ep {ep + 1}, score={score:.3f})", flush=True)
+        ckpt = {"state_dict": model.state_dict(), "width": args.width,
+                "n_cls": 5, "n_reg": 5, "epoch": ep + 1, "args": vars(args)}
+        torch.save(ckpt, args.out)
+        best = args.out
+        print(f"[train] saved {args.out} after ep {ep + 1} (total {time.time() - t0:.0f}s)", flush=True)
 
     meta = {"out": args.out, "epochs": args.epochs, "steps_per_epoch": args.steps_per_epoch,
             "batch": args.batch, "seed": args.seed, "width": args.width,
             "params": count_params(model), "wall_s": round(time.time() - t0, 1),
-            "device": device, "best_score": best_score}
+            "device": device}
     with open(V.OUT / "est_train_meta.json", "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
     logf.close()

@@ -13,3 +13,8 @@ calibrated degradation protocol in `code/` (tag v2.0).
 ## Note on host labels
 
 - Both the 26-cell run (`results_blind.csv`) and the 5-seed run (`results_blind_multiseed.csv`) were executed on the same bitahub RTX 4090 cloud instance (13 vCPU); the `host` column of `results_blind.csv` was corrected from an earlier default label `autodl-4090` to `bitahub-4090` on 2026-12-18 (numbers unchanged).
+
+## Code version
+
+- `code/v2_blind/*.py` are the versions that produced the released results and `est_v2.pt`: **3-channel RGB input**, `DegEstimator(width=24)` with **1,976,002 parameters** (the first convolution is `(24,3,3,3)`), no Sobel channels and no rotation augmentation in the released training code. Training crops a random 256x256 window of each GC10 training image and uses the full 200x200 NEU image; inference uses the centre crop (GC10) or full image (NEU).
+- An experimental 5-channel variant (RGB + |Sobel_x| + |Sobel_y|, width 32, rot90 augmentation, 1,976,434 parameters) was trained later, discarded because its validation accuracy was worse (0.569), and is not part of this release or of the manuscript.

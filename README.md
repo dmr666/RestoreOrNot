@@ -158,8 +158,8 @@ Code: MIT (see `LICENSE`). Result tables and figures: CC BY 4.0. Manuscript: © 
 
 ```bibtex
 @article{dai2026restoreornot,
-  title  = {Cost-Aware Restoration Selection for Line-Side Defect Detection: A
-            Reproducible Degradation-Parameterized Measurement Protocol and Decision Rule},
+  title  = {A Blind Degradation Estimator and Cost-Aware Selection Rule for
+            Restoration-Before-Detection in Line-Side Defect Inspection},
   author = {Dai, Lihua},
   year   = {2026},
   note   = {Manuscript (2026); code, result tables and figures released here}
