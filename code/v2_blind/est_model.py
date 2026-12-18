@@ -37,10 +37,11 @@ class ResBlock(nn.Module):
 
 
 class DegEstimator(nn.Module):
-    def __init__(self, n_cls: int = 5, n_reg: int = 5, width: int = 24):
+    def __init__(self, n_cls: int = 5, n_reg: int = 5, width: int = 24, cin: int = 3):
         super().__init__()
         w = width
-        self.stem = _cbr(3, w, 3, s=2)                 # /2
+        self.cin = int(cin)
+        self.stem = _cbr(cin, w, 3, s=2)               # /2
         self.b1 = ResBlock(w)
         self.d1 = _cbr(w, w * 2, 3, s=2)               # /4
         self.b2 = nn.Sequential(ResBlock(w * 2), ResBlock(w * 2))
@@ -55,7 +56,8 @@ class DegEstimator(nn.Module):
     def forward(self, x):
         x = self.b4(self.d3(self.b3(self.d2(self.b2(self.d1(self.b1(self.stem(x))))))))
         z = self.pool(x).flatten(1)
-        return self.head_cls(z), torch.sigmoid(self.head_reg(z))
+        # 回归头用线性输出（不用 sigmoid：早期训练曾出现饱和到 0.93 后梯度消失、无法回调）
+        return self.head_cls(z), self.head_reg(z)
 
 
 def count_params(m: nn.Module) -> int:

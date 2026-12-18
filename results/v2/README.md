@@ -16,5 +16,14 @@ calibrated degradation protocol in `code/` (tag v2.0).
 
 ## Code version
 
-- `code/v2_blind/*.py` are the versions that produced the released results and `est_v2.pt`: **3-channel RGB input**, `DegEstimator(width=24)` with **1,976,002 parameters** (the first convolution is `(24,3,3,3)`), no Sobel channels and no rotation augmentation in the released training code. Training crops a random 256x256 window of each GC10 training image and uses the full 200x200 NEU image; inference uses the centre crop (GC10) or full image (NEU).
-- An experimental 5-channel variant (RGB + |Sobel_x| + |Sobel_y|, width 32, rot90 augmentation, 1,976,434 parameters) was trained later, discarded because its validation accuracy was worse (0.569), and is not part of this release or of the manuscript.
+- `code/v2_blind/*.py` reproduce the released results and `est_v2.pt`: **3-channel RGB input** (default `--in-ch 3`), `DegEstimator(width=24)` with **1,976,002 parameters** (first convolution `(24,3,3,3)`), and **no rotation augmentation** by default (`rot_aug=False`). Training crops a random 256x256 window of each GC10 training image and uses the full 200x200 NEU image (clean prior 0.15); inference uses the centre crop (GC10) or full image (NEU). Training selects the best epoch on a fixed synthetic validation set (400 crops per dataset) and writes `est_train_meta.json`.
+- The scripts still expose optional `--in-ch` / `rot_aug` switches left from a discarded experiment (5-channel RGB+|Sobel_x|+|Sobel_y|, width 32, 1,976,434 parameters, val accuracy 0.569); the defaults above are the released v2 configuration and are what all reported numbers use.
+
+## Estimator training seeds and held-out severity check (M1 supplement, 2026-12-19)
+
+- `estimator_seeds/est_v2_seed{1..4}.pt` + seed 0 = `../est_v2.pt`: five estimator training seeds (0-4), identical protocol, 20 epochs x 1200 steps, seed-0 wall 1046 s.
+- `estimator_seeds/est_train_meta_seed{0..4}.json`, `est_calib_seed{0..4}.json`, `est_eval_summary_seed{0..4}.json`: training metadata, linear calibration tables and 26-cell estimator evaluation (family accuracy, parameter MAE) per seed.
+- `estimator_seeds/gate_reps_seed{0..4}.csv`: gated-arm evaluation at 10 representative cells (detector seed 42, blind_gate + identity) per estimator seed.
+- `estimator_seeds/holdout_results.csv`: held-out intermediate severity points (GC10 sigma=5.0, length 25, t=0.60; NEU sigma=0.7, length 4, t=0.625; none is a calibrated rung), arms identity / oracle / blind_gate for each estimator seed.
+- Summary: overall family accuracy 0.751 +/- 0.050 across seeds; gated haze L2 +0.242 +/- 0.048 (GC10) and +0.232 +/- 0.064 (NEU), NEU defocus L2 +0.302 +/- 0.059, NEU motion L2 +0.317 +/- 0.048, GC10 motion L2 +0.088 +/- 0.014, clean GC10 -0.021 +/- 0.024, GC10 defocus L2 +0.009 +/- 0.017 (sign not consistent across estimator seeds). Holdout recovered fractions: GC10 defocus -13%, GC10 motion 62%, GC10 haze 90%, NEU defocus 84%, NEU motion 101%, NEU haze 73%.
+- Scripts: `code/v2_blind/run_m1_train.sh`, `run_m1_eval.sh`, `server_holdout_eval.py`.

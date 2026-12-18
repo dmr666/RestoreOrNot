@@ -1,0 +1,12 @@
+{
+  "out": "/root/rd_paper5/est/est_v2.pt",
+  "epochs": 20,
+  "steps_per_epoch": 1200,
+  "batch": 32,
+  "seed": 0,
+  "width": 24,
+  "params": 1976002,
+  "wall_s": 1046.5,
+  "device": "cuda",
+  "best_score": 0.6078791819566703
+}

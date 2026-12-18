@@ -22,7 +22,21 @@ import torch
 import v2_common as V
 import degrade as DG
 from est_model import DegEstimator
-from est_data import imread_u8
+from est_data import imread_u8, crop_to_input
+
+_CALIB_CACHE = None
+
+
+def get_calib():
+    """可选后校准表 out/est_calib.json（est_calibrate.py 产出）；不存在则不做校准。"""
+    global _CALIB_CACHE
+    if _CALIB_CACHE is None:
+        p = V.OUT / "est_calib.json"
+        if p.exists():
+            _CALIB_CACHE = json.loads(p.read_text(encoding="utf-8"))
+        else:
+            _CALIB_CACHE = {}
+    return _CALIB_CACHE
 
 
 def center_crop(bgr: np.ndarray, ds: str) -> np.ndarray:
@@ -44,24 +58,34 @@ def predict_bgr(model, crops_bgr: list, ds: str, device: str, batch: int = 32) -
     out = []
     for i in range(0, len(crops_bgr), batch):
         chunk = crops_bgr[i:i + batch]
-        x = np.stack([c[:, :, ::-1].astype(np.float32) / 255.0 for c in chunk])  # N,H,W,3 RGB
-        x = np.ascontiguousarray(x.transpose(0, 3, 1, 2))
+        in_ch = int(getattr(model, "in_ch", 3))
+        x = np.stack([crop_to_input(c, in_ch) for c in chunk])
         logits, reg = model(torch.from_numpy(x).to(device))
         pr = reg.float().cpu().numpy()
         cls = logits.argmax(1).cpu().numpy()
+        calib = get_calib()
         for j in range(len(chunk)):
-            d = {"pred_family": V.FAMILIES5[int(cls[j])]}
+            fam_name = V.FAMILIES5[int(cls[j])]
+            d = {"pred_family": fam_name}
             for k, key in enumerate(V.REG_KEYS):
-                d["pred_" + key] = round(V.denorm_param(ds, key, float(pr[j, k])), 4)
+                v = float(pr[j, k])
+                ent = calib.get(f"{ds}|{fam_name}|{key}")
+                if ent is not None and key in V.FAM_DIMS[fam_name]:
+                    v = ent["a"] * v + ent["b"]
+                v = float(np.clip(v, 0.0, 1.0))
+                d["pred_" + key] = round(V.denorm_param(ds, key, v), 4)
             out.append(d)
     return out
 
 
 def load_model(ckpt: str, device: str):
     c = torch.load(ckpt, map_location="cpu")
-    m = DegEstimator(n_cls=c.get("n_cls", 5), n_reg=c.get("n_reg", 5), width=c.get("width", 24))
+    in_ch = int(c.get("in_ch", 3))
+    m = DegEstimator(n_cls=c.get("n_cls", 5), n_reg=c.get("n_reg", 5),
+                     width=c.get("width", 24), cin=in_ch)
     m.load_state_dict(c["state_dict"])
     m.to(device).eval()
+    m.in_ch = in_ch
     return m
 
 

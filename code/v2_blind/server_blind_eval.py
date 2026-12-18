@@ -150,7 +150,7 @@ def run_cell(ds: str, family: str, level: int, model, est_device: str, det_devic
                    "mAP50_95": round(float(r.box.map), 5),
                    "pred_fam_acc_cell": round(acc, 4),
                    "det_ms_infer": round(float(r.speed.get("inference", float("nan"))), 3),
-                   "host": "bitahub-4090"}
+                   "host": "autodl-4090"}
             row["level_params"] = ",".join(f"{k}={v}" for k, v in sorted(tp.items())) or "n/a"
             row["levels_version"] = ("calibrated_v1" if family in DG.CALIBRATED_LEVELS.get(ds, {})
                                      else ("clean" if family == "clean" else "default_v0"))
