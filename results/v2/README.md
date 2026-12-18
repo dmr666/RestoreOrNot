@@ -9,3 +9,7 @@
 
 Code: `code/v2_blind/` (training, calibration, gated evaluation). Reproduction uses the
 calibrated degradation protocol in `code/` (tag v2.0).
+
+## Note on host labels
+
+- Both the 26-cell run (`results_blind.csv`) and the 5-seed run (`results_blind_multiseed.csv`) were executed on the same bitahub RTX 4090 cloud instance (13 vCPU); the `host` column of `results_blind.csv` was corrected from an earlier default label `autodl-4090` to `bitahub-4090` on 2026-12-18 (numbers unchanged).
