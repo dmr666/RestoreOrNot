@@ -322,7 +322,7 @@ Three patterns dominate.
 \textbf{Blind restoration of blur fails, although the information is recoverable.} Among the fixed arms (classical and learned), the best result on GC10 in any blur cell is +0.047 (CLAHE at severe motion), and the learned arms are negative almost throughout ($-$0.005 to $-$0.077, the only exception being +0.007 for EDSR at motion L3); on NEU, unsharp masking does help (+0.054\ldots{}+0.198 across the six blur cells) because the crops are small enough for sharpening to act on the defect edge, while CLAHE and bilateral fall to $-$0.09\ldots{}$-$0.34 and the learned super-resolution arms to $-$0.45. The gap between these numbers and the oracle of Section~4.3 is the point of the paper: the information is recoverable, the parameters are not, and no fixed blind arm pays the cost of estimating them. Section~4.7 shows that a 10 ms learned estimator recovers most of that gap on haze and motion, and where it does not.
 
 \subsection{Reversibility taxonomy: what the oracle says}
-Giving the restorer the true degradation parameters separates two kinds of loss (Table 7). The inverse operator is chosen per cell as the best of a sweep (registered Wiener at four noise-to-signal settings, Richardson--Lucy at two iteration counts), so the numbers bound a tuned non-blind method rather than one fixed setting.
+Giving the restorer the true degradation parameters separates two kinds of loss (Table 7). The inverse operator is chosen per cell as the best of a sweep (registered Wiener at four noise-to-signal settings, Richardson--Lucy \cite{r47,r48} at two iteration counts), so the numbers bound a tuned non-blind method rather than one fixed setting.
 
 \begin{table*}[t]
 \centering
@@ -729,6 +729,8 @@ The author thanks the maintainers of the GC10-DET and NEU-DET releases and of th
 \bibitem{r43} Levin, A., Weiss, Y., Durand, F., Freeman, W.T.: Understanding blind deconvolution algorithms. IEEE Trans. Pattern Anal. Mach. Intell. 33(12), 2354--2367 (2011). \url{https://doi.org/10.1109/TPAMI.2011.148}
 \bibitem{r44} Nah, S., Kim, T.H., Lee, K.M.: Deep multi-scale convolutional neural network for dynamic scene deblurring. In: Proc. IEEE Conference on Computer Vision and Pattern Recognition (CVPR), pp. 257--265 (2017). \url{https://doi.org/10.1109/CVPR.2017.35}
 \bibitem{r46} Wiener, N.: Extrapolation, interpolation, and smoothing of stationary time series. MIT Press, Cambridge, MA (1949). \url{https://doi.org/10.7551/mitpress/2946.001.0001}
+\bibitem{r47} Richardson, W.H.: Bayesian-based iterative method of image restoration. J. Opt. Soc. Am. 62(1), 55--59 (1972). \url{https://doi.org/10.1364/JOSA.62.000055}
+\bibitem{r48} Lucy, L.B.: An iterative technique for the rectification of observed distributions. Astron. J. 79, 745--754 (1974). \url{https://doi.org/10.1086/111605}
 \end{thebibliography}
 
 \end{document}
