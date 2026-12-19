@@ -16,8 +16,8 @@ calibrated degradation protocol in `code/` (tag v2.0).
 
 ## Code version
 
-- `code/v2_blind/*.py` reproduce the released results and `est_v2.pt`: **3-channel RGB input** (default `--in-ch 3`), `DegEstimator(width=24)` with **1,976,002 parameters** (first convolution `(24,3,3,3)`), and **no rotation augmentation** by default (`rot_aug=False`). Training crops a random 256x256 window of each GC10 training image and uses the full 200x200 NEU image (clean prior 0.15); inference uses the centre crop (GC10) or full image (NEU). Training selects the best epoch on a fixed synthetic validation set (400 crops per dataset) and writes `est_train_meta.json`.
-- The scripts still expose optional `--in-ch` / `rot_aug` switches left from a discarded experiment (5-channel RGB+|Sobel_x|+|Sobel_y|, width 32, 1,976,434 parameters, val accuracy 0.569); the defaults above are the released v2 configuration and are what all reported numbers use.
+- `code/v2_blind/*.py` reproduce the released results and all five estimator checkpoints. The estimator is **hard-wired to 3-channel RGB input** (`crop_to_input` returns an RGB tensor; there is no 5-channel / Sobel code path and no rotation augmentation in the released scripts). `DegEstimator(width=24)` has **1,976,002 parameters**; the released checkpoint `../est_v2.pt` has first convolution `(24,3,3,3)` and loads with `All keys matched successfully` into this model. (For reference, a 5-channel RGB+|Sobel_x|+|Sobel_y| version would have 1,976,434 parameters; that variant was trained later, discarded because its validation accuracy was worse (0.569), and is not part of this release or of the manuscript.)
+- Training crops a random 256x256 window of each GC10 training image and uses the full 200x200 NEU image (clean prior 0.15); inference uses the centre crop (GC10) or full image (NEU). Training selects the best epoch on a fixed synthetic validation set (400 crops per dataset) and writes `est_train_meta.json`.
 
 ## Estimator training seeds and held-out severity check (M1 supplement, 2026-12-19)
 

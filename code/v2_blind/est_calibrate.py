@@ -29,11 +29,10 @@ CALIB_PATH = V.OUT / "est_calib.json"
 def raw_predict(model, crops_bgr, ds, dev, batch=64):
     """返回 raw 回归输出（未裁剪、未 denorm）与预测族 idx。"""
     outs, clss = [], []
-    in_ch = int(getattr(model, "in_ch", 3))
     with torch.no_grad():
         for i in range(0, len(crops_bgr), batch):
             chunk = crops_bgr[i:i + batch]
-            x = np.stack([crop_to_input(c, in_ch) for c in chunk])
+            x = np.stack([crop_to_input(c) for c in chunk])
             logits, reg = model(torch.from_numpy(x).to(dev))
             outs.append(reg.float().cpu().numpy())
             clss.append(logits.argmax(1).cpu().numpy())

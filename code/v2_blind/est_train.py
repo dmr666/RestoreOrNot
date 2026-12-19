@@ -24,11 +24,9 @@ from est_model import DegEstimator, count_params
 from est_data import make_loader, SynthDegDataset
 
 
-def make_val_sets(n=400, in_ch=3):
-    dg = SynthDegDataset("gc10", V.CLEAN["gc10"] / "train" / "images", n, seed=4242,
-                         in_ch=in_ch, rot_aug=False)
-    dn = SynthDegDataset("neu", V.CLEAN["neu"] / "train" / "images", n, seed=4243,
-                         in_ch=in_ch, rot_aug=False)
+def make_val_sets(n=400):
+    dg = SynthDegDataset("gc10", V.CLEAN["gc10"] / "train" / "images", n, seed=4242)
+    dn = SynthDegDataset("neu", V.CLEAN["neu"] / "train" / "images", n, seed=4243)
     dg.epoch = 999
     dn.epoch = 999
     return dg, dn
@@ -68,7 +66,6 @@ def main():
     ap.add_argument("--width", type=int, default=24)
     ap.add_argument("--reg-weight", type=float, default=4.0)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--in-ch", dest="in_ch", type=int, default=3)
     ap.add_argument("--val-n", type=int, default=400)
     ap.add_argument("--out", type=str, default=str(V.EST / "est_v2.pt"))
     ap.add_argument("--log", type=str, default=str(V.LOGS / "est_train_v2.log"))
@@ -81,13 +78,13 @@ def main():
     steps_each = max(1, args.steps_per_epoch // 2)
     n_each = steps_each * args.batch
     d_g, ld_g = make_loader("gc10", V.CLEAN["gc10"] / "train" / "images", n_each,
-                            args.batch, args.workers, seed=1, in_ch=args.in_ch)
+                            args.batch, args.workers, seed=1)
     d_n, ld_n = make_loader("neu", V.CLEAN["neu"] / "train" / "images", n_each,
-                            args.batch, args.workers, seed=2, in_ch=args.in_ch)
+                            args.batch, args.workers, seed=2)
     print(f"[train] gc10 imgs={len(d_g.files)}  neu imgs={len(d_n.files)}  "
           f"steps/epoch={steps_each * 2}  batch={args.batch} valid={args.val_n}x2", flush=True)
 
-    model = DegEstimator(width=args.width, cin=args.in_ch).to(device)
+    model = DegEstimator(width=args.width).to(device)
     print(f"[train] params={count_params(model):,}", flush=True)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs)
@@ -95,7 +92,7 @@ def main():
 
     logf = open(args.log, "a", encoding="utf-8")
     t0 = time.time()
-    vds = make_val_sets(args.val_n, args.in_ch)
+    vds = make_val_sets(args.val_n)
     best_score = -1e9
     for ep in range(args.epochs):
         d_g.set_epoch(ep)
@@ -143,7 +140,7 @@ def main():
         if score > best_score:
             best_score = score
             ckpt = {"state_dict": {k: v.detach().cpu().clone() for k, v in model.state_dict().items()},
-                    "width": args.width, "n_cls": 5, "n_reg": 5, "in_ch": args.in_ch,
+                    "width": args.width, "n_cls": 5, "n_reg": 5,
                     "epoch": ep + 1, "val": vm, "args": vars(args)}
             torch.save(ckpt, args.out)
             print(f"[train] saved best -> {args.out} (ep {ep + 1}, score={score:.3f})", flush=True)

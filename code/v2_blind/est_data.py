@@ -23,21 +23,14 @@ def imread_u8(p) -> np.ndarray:
     return img
 
 
-def crop_to_input(bgr: np.ndarray, in_ch: int = 5) -> np.ndarray:
-    """BGR uint8 → (C,H,W) float32：RGB(3) [+ |Sobel_x| + |Sobel_y| 各向异性通道]。"""
+def crop_to_input(bgr: np.ndarray) -> np.ndarray:
+    """BGR uint8 -> (3,H,W) float32 RGB input (the released model uses 3 channels)."""
     rgb = bgr[:, :, ::-1].astype(np.float32) / 255.0
-    chans = [rgb[..., 0], rgb[..., 1], rgb[..., 2]]
-    if in_ch >= 5:
-        gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
-        gx = np.abs(cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3))
-        gy = np.abs(cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3))
-        chans += [gx, gy]
-    return np.ascontiguousarray(np.stack(chans).astype(np.float32))
+    return np.ascontiguousarray(np.transpose(rgb, (2, 0, 1)).astype(np.float32))
 
 
 class SynthDegDataset(torch.utils.data.Dataset):
-    def __init__(self, ds: str, img_dir, n_samples: int, seed: int = 0,
-                 in_ch: int = 5, rot_aug: bool = False):
+    def __init__(self, ds: str, img_dir, n_samples: int, seed: int = 0):
         self.ds = ds
         self.files = sorted(p for p in img_dir.iterdir() if p.is_file())
         if not self.files:
@@ -46,8 +39,6 @@ class SynthDegDataset(torch.utils.data.Dataset):
         self.seed = int(seed)
         self.crop = V.CROP[ds]
         self.epoch = 0
-        self.in_ch = int(in_ch)
-        self.rot_aug = bool(rot_aug)
 
     def set_epoch(self, ep: int):
         self.epoch = int(ep)
@@ -85,11 +76,6 @@ class SynthDegDataset(torch.utils.data.Dataset):
             bgr = bgr[y0:y0 + C, x0:x0 + C]
         if bgr.shape[0] != C or bgr.shape[1] != C:
             bgr = cv2.resize(bgr, (C, C), interpolation=cv2.INTER_AREA)
-        if self.rot_aug:
-            k = int(rng.integers(0, 4))
-            if k:
-                bgr = np.ascontiguousarray(np.rot90(bgr, k))
-
         u = rng.random()
         if u < 0.15:
             fam = "clean"
@@ -101,7 +87,7 @@ class SynthDegDataset(torch.utils.data.Dataset):
             seed_key = f"syn-{self.ds}-{self.seed}-{self.epoch}-{idx}-{int(rng.integers(1 << 30))}"
             out = DG.degrade_custom(bgr, fam, params, name="", seed_key=seed_key)
 
-        x = crop_to_input(out, self.in_ch)
+        x = crop_to_input(out)
 
         y = np.zeros(5, dtype=np.float32)
         mask = np.zeros(5, dtype=np.float32)
@@ -113,9 +99,8 @@ class SynthDegDataset(torch.utils.data.Dataset):
                 torch.from_numpy(y), torch.from_numpy(mask))
 
 
-def make_loader(ds: str, img_dir, n_samples: int, batch: int, workers: int, seed: int,
-                in_ch: int = 5, rot_aug: bool = False):
-    d = SynthDegDataset(ds, img_dir, n_samples, seed=seed, in_ch=in_ch, rot_aug=rot_aug)
+def make_loader(ds: str, img_dir, n_samples: int, batch: int, workers: int, seed: int):
+    d = SynthDegDataset(ds, img_dir, n_samples, seed=seed)
     return d, torch.utils.data.DataLoader(
         d, batch_size=batch, shuffle=True, drop_last=True,
         num_workers=workers, persistent_workers=workers > 0, pin_memory=True)

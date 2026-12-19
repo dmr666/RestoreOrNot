@@ -55,8 +55,7 @@ def predict_calibrated(model, crops_bgr, ds, device, calib, batch=32):
     out = []
     for i in range(0, len(crops_bgr), batch):
         chunk = crops_bgr[i:i + batch]
-        in_ch = int(getattr(model, "in_ch", 3))
-        x = np.stack([_crop_to_input(c, in_ch) for c in chunk])
+        x = np.stack([_crop_to_input(c) for c in chunk])
         logits, reg = model(torch.from_numpy(x).to(device))
         pr = reg.float().cpu().numpy()
         cls = logits.argmax(1).cpu().numpy()
@@ -74,15 +73,9 @@ def predict_calibrated(model, crops_bgr, ds, device, calib, batch=32):
     return out
 
 
-def _crop_to_input(bgr, in_ch=3):
+def _crop_to_input(bgr):
     rgb = bgr[:, :, ::-1].astype(np.float32) / 255.0
-    if in_ch >= 5:
-        import cv2
-        gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
-        gx = np.abs(cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3))
-        gy = np.abs(cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3))
-        return np.ascontiguousarray(np.stack([rgb[..., 0], rgb[..., 1], rgb[..., 2], gx, gy]).astype(np.float32))
-    return np.ascontiguousarray(np.stack([rgb[..., 0], rgb[..., 1], rgb[..., 2]]).astype(np.float32))
+    return np.ascontiguousarray(np.transpose(rgb, (2, 0, 1)).astype(np.float32))
 
 
 def upsert(row):

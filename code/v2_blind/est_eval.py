@@ -58,8 +58,7 @@ def predict_bgr(model, crops_bgr: list, ds: str, device: str, batch: int = 32) -
     out = []
     for i in range(0, len(crops_bgr), batch):
         chunk = crops_bgr[i:i + batch]
-        in_ch = int(getattr(model, "in_ch", 3))
-        x = np.stack([crop_to_input(c, in_ch) for c in chunk])
+        x = np.stack([crop_to_input(c) for c in chunk])
         logits, reg = model(torch.from_numpy(x).to(device))
         pr = reg.float().cpu().numpy()
         cls = logits.argmax(1).cpu().numpy()
@@ -80,12 +79,11 @@ def predict_bgr(model, crops_bgr: list, ds: str, device: str, batch: int = 32) -
 
 def load_model(ckpt: str, device: str):
     c = torch.load(ckpt, map_location="cpu")
-    in_ch = int(c.get("in_ch", 3))
     m = DegEstimator(n_cls=c.get("n_cls", 5), n_reg=c.get("n_reg", 5),
-                     width=c.get("width", 24), cin=in_ch)
+                     width=c.get("width", 24), cin=3)
     m.load_state_dict(c["state_dict"])
     m.to(device).eval()
-    m.in_ch = in_ch
+    m.in_ch = 3
     return m
 
 

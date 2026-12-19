@@ -11,7 +11,7 @@ rm -f /root/rd_paper5/est/_warmup.pt
 for s in 1 2 3 4; do
   echo "[seed $s train start] $(date)" >> "$LOG"
   rm -f "/root/rd_paper5/logs/est_train_seed${s}.log"
-  "$PY" est_train.py --epochs 20 --steps-per-epoch 1200 --batch 32 --workers 8 --lr 1e-3 --width 24 --seed "$s" --in-ch 3 --val-n 400 --out "/root/rd_paper5/est/est_v2_seed${s}.pt" --log "/root/rd_paper5/logs/est_train_seed${s}.log" >> "$LOG" 2>&1
+  "$PY" est_train.py --epochs 20 --steps-per-epoch 1200 --batch 32 --workers 8 --lr 1e-3 --width 24 --seed "$s" --val-n 400 --out "/root/rd_paper5/est/est_v2_seed${s}.pt" --log "/root/rd_paper5/logs/est_train_seed${s}.log" >> "$LOG" 2>&1
   cp /root/rd_paper5/out/est_train_meta.json "$OUT/est_train_meta_seed${s}.json"
   echo "[seed $s train done] $(date)" >> "$LOG"
   echo "[seed $s calib start] $(date)" >> "$LOG"
